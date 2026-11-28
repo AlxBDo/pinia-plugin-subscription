@@ -1,10 +1,10 @@
 # pinia-plugin-subscription
 
-Pinia plugin for Vue.js that helps building Pinia plugins by centralizing subscriber registration and providing a `Store` base class for store helpers.
+Pinia plugin for Vue.js that helps building Pinia plugins by centralizing subscriber registration and providing an `EnhancedStore` base class for store helpers.
 
 This project provides:
 - a lightweight mechanism to declare "subscribers" that are invoked when stores are registered or updated by Pinia;
-- a `Store` base class (helper wrapper) to ease interacting with Pinia stores from subscribers or other plugin code;
+- an `EnhancedStore` base class (helper wrapper) to ease interacting with Pinia stores from subscribers or other plugin code;
 - an API to create a Pinia plugin from a list of subscribers;
 - optional `$reset` support and state rollback through the separate [`pinia-plugin-state-snapshots`](packages/state-snapshots/) package.
 
@@ -35,7 +35,7 @@ The package serves two audiences:
 | You want to… | Guide |
 | --- | --- |
 | Use a compatible plugin (e.g. `pinia-plugin-extending-store`, `pinia-plugin-persist-state`, `pinia-plugin-state-snapshots`) or built-in store features (`defineAStore`, `$reset`) | [Using compatible plugins](docs/using-plugins.md) |
-| Build your own pinia plugin on top of `pinia-plugin-subscription` (API reference, `Store` class, import subpaths, development and testing) | [Plugin authoring guide](docs/authoring-plugins.md) |
+| Build your own pinia plugin on top of `pinia-plugin-subscription` (API reference, `EnhancedStore` class, import subpaths, development and testing) | [Plugin authoring guide](docs/authoring-plugins.md) |
 | Debug stores and plugins with structured trace events | [Tracing](packages/devtools/docs/tracing.md) |
 
 A runnable example lives in [`demo/`](demo/) (`npm run dev` for SPA mode or `npm run dev:ssr` for Vite SSR). The SSR example hydrates **one store from two environments**: a server-only subscriber loads request data (awaited before rendering and serializing Pinia state) and a client-only, deferred subscriber fills browser data after hydration, with a visual timeline; see the [reference implementation](docs/authoring-plugins.md#reference-implementation). Plugins built on this package are discoverable through the [`pinia-plugin-subscription` GitHub topic](https://github.com/topics/pinia-plugin-subscription).
@@ -79,7 +79,7 @@ Discover more compatible plugins on the [`pinia-plugin-subscription` GitHub topi
 
 ## Advanced Features
 
-- **Structured tracing:** the plugin and `Store` emit typed trace events through an optional `tracerHandler`; without one, no trace events are emitted. See [Tracing](#tracing).
+- **Structured tracing:** the plugin and `EnhancedStore` emit typed trace events through an optional `tracerHandler`; without one, no trace events are emitted. See [Tracing](#tracing).
 - **SSR and hydration control:** Configure whether each subscribed plugin runs on the server, the client, or only after client hydration.
 - **Lifecycle safety:** Internal hydration ordering is now guarded so `hydrate()` completes before `afterHydration()` and disposed stores do not retain stale subscriber metadata.
 
@@ -97,7 +97,7 @@ invocation; it may be `undefined` if the store has no event subscriber.
 Event subscribers cannot interrupt the emitter: synchronous failures and async
 rejections are reported with `console.error`, and other subscribers still run.
 Async subscribers are not awaited.
-Class-based subscribers define a unique `_name`; their `Store` wrappers can
+Class-based subscribers define a unique `_name`; their `EnhancedStore` wrappers can
 register event callbacks through protected helpers using the shared handler.
 The orchestrator clears those subscriptions when the store is disposed. See
 the [plugin authoring guide](docs/authoring-plugins.md#store-event-registration).

@@ -13,7 +13,7 @@ If you only want to **use** compatible plugins in an application, read
 
 ## Mental model
 
-- A **subscriber** is invoked by the central `PluginSubscription` engine
+- A **subscriber** is invoked by the central `PluginOrchestrator`
   each time pinia registers a store.
 - A subscriber can extend the store, register callbacks (mutation
   subscriptions and action subscriptions), and declare an
@@ -23,10 +23,10 @@ If you only want to **use** compatible plugins in an application, read
 
 Two authoring styles are available:
 
-1. **Plain object** implementing `PluginSubscriberInterface` — lightweight,
+1. **Plain object** implementing `StoreSubscriberInterface` — lightweight,
    no classes.
-2. **`PluginSubscriber` abstract class + `Store` subclass** — recommended
-   for richer plugins: the `Store` subclass wraps the pinia store with
+2. **`StoreSubscriber` abstract class + `EnhancedStore` subclass** — recommended
+   for richer plugins: the `EnhancedStore` subclass wraps the Pinia store with
    helpers (state extension, subscriptions, structured tracing).
 
 ## Your first subscriber: a plain object
@@ -49,9 +49,9 @@ export const myStoreSubscriber = {
 ### TypeScript
 
 ```ts
-import type { PluginSubscriberInterface } from 'pinia-plugin-subscription/types'
+import type { StoreSubscriberInterface } from 'pinia-plugin-subscription/types'
 
-export const myStoreSubscriber: PluginSubscriberInterface = {
+export const myStoreSubscriber: StoreSubscriberInterface = {
   name: 'my-plugin',
 
   invoke: (context) => {
@@ -64,7 +64,7 @@ export const myStoreSubscriber: PluginSubscriberInterface = {
 
 ### With the `createPluginSubscriber()` factory
 
-`createPluginSubscriber(name, invoke, optionalProps?)` builds the same plain object with `name` and `invoke` as positional arguments. `optionalProps` accepts any other `PluginSubscriberInterface` member (`afterHydration`, `execution`, `hydrate`, `hydrationScheduler`, `storeOnActionSubscription`, `storeMutationSubscription`, `subscriptions`, `tracer`).
+`createPluginSubscriber(name, invoke, optionalProps?)` builds the same plain object with `name` and `invoke` as positional arguments. `optionalProps` accepts any other `StoreSubscriberInterface` member (`afterHydration`, `execution`, `hydrate`, `hydrationScheduler`, `storeOnActionSubscription`, `storeMutationSubscription`, `subscriptions`, `tracer`).
 
 ```ts
 import { createPluginSubscriber } from 'pinia-plugin-subscription/helpers'
@@ -89,7 +89,7 @@ import { createPlugin } from 'pinia-plugin-subscription'
 pinia.use(createPlugin([myStoreSubscriber]))
 ```
 
-## `PluginSubscriberInterface` reference
+## `StoreSubscriberInterface` reference
 
 | Member | Type | Description |
 | --- | --- | --- |
@@ -101,14 +101,14 @@ pinia.use(createPlugin([myStoreSubscriber]))
 | `afterHydration` | `(context) => void \| Promise<void>` | Post-hydration lifecycle hook. |
 | `storeOnActionSubscription` | `(context: PiniaPluginContext) => { store, callback }` | Receives the Pinia plugin context and returns an action subscription forwarded to the store's `$onAction`. Multiple subscribers can target the same store through a single `$onAction` hook; subscriptions are attached after deferred hydration and removed on store disposal. |
 | `storeMutationSubscription` | `() => { store, callback }` | Returns a mutation subscription forwarded to pinia's `$subscribe`. Several subscribers can target the same store through a single `$subscribe` hook; callback errors are isolated and traced, and the hook is unsubscribed on store disposal. |
-| `subscriptions` | `Record<string, PluginSubscription>` | Plugin-specific subscription functions exposed to other plugins. |
-| `tracer` | `Tracer \| undefined` | Optional tracer. `PluginSubscriber` instances receive one from `createPlugin()` when tracing is configured. |
+| `subscriptions` | `Record<string, PluginOrchestrator>` | Plugin-specific subscribers exposed to other plugins. |
+| `tracer` | `Tracer \| undefined` | Optional tracer. `StoreSubscriber` instances receive one from `createPlugin()` when tracing is configured. |
 
 All members except `name` and `invoke` are optional.
 
-## The `PluginSubscriber` abstract class
+## The `StoreSubscriber` abstract class
 
-For class-based plugins, extend `PluginSubscriber<Instance>`. The subscriber
+For class-based plugins, extend `StoreSubscriber<Instance>`. The subscriber
 creates the instance through a factory — conventionally
 `MyPlugin.customizeStore.bind(MyPlugin)`.
 
@@ -116,9 +116,9 @@ creates the instance through a factory — conventionally
 
 | Generic | Constraint | Role |
 | --- | --- | --- |
-| `Instance` | `extends Store` | The `Store` subclass your plugin creates for each registered store. |
+| `Instance` | `extends EnhancedStore` | The `EnhancedStore` subclass your plugin creates for each registered store. |
 
-TypeScript subclasses must provide the `Store` subclass as the generic
+TypeScript subclasses must provide the `EnhancedStore` subclass as the generic
 parameter. This types `getStoreInstance(store)`, so overridden hooks (`hydrate()`,
 `afterHydration()`, `pluginCreated`) get full autocompletion and compile-time
 checks when they call your plugin's custom methods.
@@ -137,9 +137,9 @@ value is used for subscriber identity, execution options, and tracing.
 | `execution` | public field | Execution policy (see below). |
 | `hydrationScheduler` | public field | Custom scheduler used when hydration is deferred. |
 | `pluginCreated` | protected field | Optional hook called with the pinia store after a successful `invoke`. |
-| `pluginOptions` | getter/setter | Extra options merged into the options passed to your `Store` factory. |
-| `getStoreInstance(store)` | method | Returns the `Store` subclass instance for the specified Pinia store, or `undefined` if none was created. |
-| `tracer` | getter | Tracer created for this subscriber during `invoke()`, or `undefined` when tracing is not configured. The same tracer is provided to the `Store` factory through its `createTracer()` option. |
+| `pluginOptions` | getter/setter | Extra options merged into the options passed to your `EnhancedStore` factory. |
+| `getStoreInstance(store)` | method | Returns the `EnhancedStore` subclass instance for the specified Pinia store, or `undefined` if none was created. |
+| `tracer` | getter | Tracer created for this subscriber during `invoke()`, or `undefined` when tracing is not configured. The same tracer is provided to the `EnhancedStore` factory through its `createTracer()` option. |
 | `hydrate()` / `afterHydration()` | methods | Lifecycle stubs to override for SSR-safe initialization. |
 | `invoke()` | method | Implemented for you: creates the instance, wires `subscriptions`, `storeSubscribe` and `onAction`, then calls `pluginCreated`. Returns `false` when the factory creates no instance. |
 
@@ -150,9 +150,9 @@ disposing a store does not itself cancel an already-running hydration hook.
 ### JavaScript
 
 ```js
-import { PluginSubscriber, Store } from 'pinia-plugin-subscription/helpers'
+import { EnhancedStore, StoreSubscriber } from 'pinia-plugin-subscription/helpers'
 
-class MyPlugin extends Store {
+class MyPlugin extends EnhancedStore {
   constructor(store, options) {
     super(store, options)
     this.doSomething()
@@ -163,7 +163,7 @@ class MyPlugin extends Store {
   }
 }
 
-class MyPluginSubscriber extends PluginSubscriber {
+class MyPluginSubscriber extends StoreSubscriber {
   _name = 'my-plugin'
 
   constructor() {
@@ -177,11 +177,11 @@ export const myStoreSubscriber = new MyPluginSubscriber()
 ### TypeScript
 
 ```ts
-import { PluginSubscriber, Store } from 'pinia-plugin-subscription/helpers'
+import { EnhancedStore, StoreSubscriber } from 'pinia-plugin-subscription/helpers'
 import type { Store as PiniaStore } from 'pinia'
 import type { EnhancedStoreOptions } from 'pinia-plugin-subscription/types'
 
-class MyPlugin extends Store {
+class MyPlugin extends EnhancedStore {
   protected override _name: string = 'MyPlugin'
   protected static override _requiredKeys?: string[] = ['my-plugin-option']
 
@@ -195,7 +195,7 @@ class MyPlugin extends Store {
   }
 }
 
-class MyPluginSubscriber extends PluginSubscriber<MyPlugin> {
+class MyPluginSubscriber extends StoreSubscriber<MyPlugin> {
   protected _name = 'my-plugin'
 
   constructor() {
@@ -206,16 +206,16 @@ class MyPluginSubscriber extends PluginSubscriber<MyPlugin> {
 export const myStoreSubscriber = new MyPluginSubscriber()
 ```
 
-> **Important contract:** `Store.customizeStore()` only creates an instance
+> **Important contract:** `EnhancedStore.customizeStore()` only creates an instance
 > when the store defines `storeOptions` **and** every key listed in the
 > static `_requiredKeys` is present in those options. When no instance is
 > created, `invoke()` returns `false` and the store is skipped by your
 > plugin. Declare `_requiredKeys = []` to accept every store that defines
 > `storeOptions`.
 
-## The `Store` base class
+## The `EnhancedStore` base class
 
-`Store` wraps a pinia store (`PiniaStore`) and exposes:
+`EnhancedStore` wraps a Pinia store (`PiniaStore`) and exposes:
 
 **Properties:** `options`, `state`, `store`.
 
@@ -233,7 +233,7 @@ export const myStoreSubscriber = new MyPluginSubscriber()
 | `static customizeStore(store, options)` | Recommended factory; guarded by `_requiredKeys` (see above). |
 | `trace(label, scope?, payload?, namespace?)` | Protected method that emits a structured trace event. The tracer's default scope is the wrapped store ID. |
 | `traceError(label, error, scope?, payload?, namespace?)` | Protected method that emits an error event; without a tracer, reports it with `console.error`. |
-| `traceOptions.prefixLabelWithName` | Protected option controlling whether `_name` is prefixed to trace labels; enabled by default for `Store`. |
+| `traceOptions.prefixLabelWithName` | Protected option controlling whether `_name` is prefixed to trace labels; enabled by default for `EnhancedStore`. |
 | `addEventSubscription(eventName, consumer, options?)` | Protected method for registering a callback with the shared event registry. |
 | `stateHas(property)` / `storeHas(property)` | Safe `hasOwnProperty` checks on state / store. |
 | `getValue(value)` | Unwraps a ref or returns the value as-is. |
@@ -270,9 +270,9 @@ export const persistedStateSubscriber = {
 
 ```ts
 import { nextTick } from 'vue'
-import type { PluginSubscriberInterface } from 'pinia-plugin-subscription/types'
+import type { StoreSubscriberInterface } from 'pinia-plugin-subscription/types'
 
-export const persistedStateSubscriber: PluginSubscriberInterface = {
+export const persistedStateSubscriber: StoreSubscriberInterface = {
   name: 'persisted-state',
   execution: {
     environment: 'client',
@@ -306,10 +306,10 @@ overrides the lifecycle hooks:
 
 ```ts
 import { nextTick } from 'vue'
-import { PluginSubscriber } from 'pinia-plugin-subscription/helpers'
+import { StoreSubscriber } from 'pinia-plugin-subscription/helpers'
 import type { PiniaPluginContext } from 'pinia'
 
-class ExtendingStoreSubscriber extends PluginSubscriber<StoreExtension> {
+class ExtendingStoreSubscriber extends StoreSubscriber<StoreExtension> {
   protected _name = 'extendsPiniaStore'
 
   constructor() {
@@ -392,7 +392,7 @@ initialization from crashing Nuxt or SSR builds.
 
 ### Emitting trace events
 
-Use the protected `trace()` and `traceError()` methods from a `Store` subclass
+Use the protected `trace()` and `traceError()` methods from an `EnhancedStore` subclass
 to emit structured events. The first argument is a human-readable label; by
 default the store's `_name` is prefixed to it and the normalized label becomes
 the namespace. Pass an explicit `namespace` argument to control the namespace,
@@ -401,7 +401,7 @@ the prefix. Prefer a payload factory so data is not built unless a listener
 consumes the event:
 
 ```ts
-class CartStore extends Store {
+class CartStore extends EnhancedStore {
   reportItems(): void {
     this.trace(
       'cart:items',
@@ -471,10 +471,12 @@ Guidelines:
 
 ### Import subpaths
 
-For helper-only imports, the package exposes an additive subpath kept separate from the default library API:
+The root entry exports `createPlugin()`, `defineAStore()`, `defineAStoreCtx()`,
+`getEnhancedStore()` and `PLUGIN_NAME`. Import subscriber classes and store
+helpers from the helper subpath:
 
 ```ts
-import { PluginSubscriber, Store } from 'pinia-plugin-subscription/helpers'
+import { EnhancedStore, PluginOrchestrator, StoreSubscriber } from 'pinia-plugin-subscription/helpers'
 ```
 
 For type-only imports, prefer the dedicated public types entry:
@@ -483,7 +485,7 @@ For type-only imports, prefer the dedicated public types entry:
 import type { PluginOrchestratorOptions } from 'pinia-plugin-subscription/types'
 ```
 
-### `createPlugin(subscribers: PluginSubscriber[], options?: PluginOrchestratorOptions): PiniaPlugin`
+### `createPlugin(subscribers: StoreSubscriberInterface[], options?: PluginOrchestratorOptions): PiniaPlugin`
 
 Creates and returns a Pinia plugin from the provided `subscribers`. Each
 subscriber is invoked when a store is registered. The optional `options`
@@ -491,25 +493,25 @@ configure execution and hydration defaults (`execution` and
 `hydrationScheduler`), per-subscriber execution (`subscriberExecution`),
 runtime environment, store behavior and tracing.
 
-### `createPluginSubscriber(name: string, invoke: PluginSubscriberInvoke, optionalProps?: Omit<PluginSubscriber, 'name' | 'invoke'>): PluginSubscriber`
+### `createPluginSubscriber(name: string, invoke: StoreSubscriberInvoke, optionalProps?: Omit<StoreSubscriberInterface, 'name' | 'invoke'>): StoreSubscriberInterface`
 
 Factory returning a plain-object subscriber `{ name, invoke, ...optionalProps }`. Exported from `pinia-plugin-subscription/helpers`.
 
 ### Store event registration
 
 `PluginSubscriberWithoutInstance` has been removed. Use a plain-object
-subscriber or extend `PluginSubscriber` with a `Store` wrapper instead.
+subscriber or extend `StoreSubscriber` with an `EnhancedStore` wrapper instead.
 `createPlugin()` passes a shared event registry to the subscriber and its
-`Store`. A `Store` subclass can register callbacks with the protected
+`EnhancedStore`. An `EnhancedStore` subclass can register callbacks with the protected
 `addEventSubscription(eventName, consumer, options?)` method. Its subscriptions
 default to the store's `$id` as their scope and are restricted to its Pinia
 store instance, even when another instance has the same `$id`. The optional
 `scope`, `source`, `instanceId`, and `payload` fields filter events by equality
-when truthy; a `Store` always sets `instanceId` to its own instance. Concrete
+when truthy; an `EnhancedStore` always sets `instanceId` to its own instance. Concrete
 subscribers must define a unique protected `_name`.
-`Store.customizeStore()` initializes the instance and registers its disposal
+`EnhancedStore.customizeStore()` initializes the instance and registers its disposal
 hook; a custom factory that only calls the constructor does not perform those
-steps. When creating a `Store` outside this plugin flow, provide an
+steps. When creating an `EnhancedStore` outside this plugin flow, provide an
 `eventsRegistry` in its options to register event callbacks.
 
 The consumer receives an event with `name`, `scope` (the store's `$id`),
@@ -531,9 +533,9 @@ Consumers run synchronously, but returned promises are not awaited; thrown
 errors and rejections are reported to `console.error`.
 
 ```ts
-import { Store, STORE_EVENTS } from 'pinia-plugin-subscription/helpers'
+import { EnhancedStore, STORE_EVENTS } from 'pinia-plugin-subscription/helpers'
 
-class ActionObserver extends Store {
+class ActionObserver extends EnhancedStore {
   protected static override _requiredKeysValidation: false = false
 
   protected override init(): void {
@@ -547,7 +549,7 @@ class ActionObserver extends Store {
 }
 ```
 
-As with other `Store` subclasses, install it using `customizeStore()` and
+As with other `EnhancedStore` subclasses, install it using `customizeStore()` and
 provide `storeOptions` in the store's options.
 
 ### Migrating subscribers from `main`
@@ -588,7 +590,7 @@ pinia.use(createPlugin([persistedStateSubscriber], {
 The source of truth for hydration policy stays on the subscriber itself. For example, a client-only plugin should declare its execution directly:
 
 ```typescript
-export const persistedStateSubscriber: PluginSubscriberInterface = {
+export const persistedStateSubscriber: StoreSubscriberInterface = {
   name: 'persisted-state',
   execution: {
     environment: 'client',
@@ -621,9 +623,9 @@ The example above shows the recommended pattern for SSR / Nuxt-safe plugins:
 - `hydrationScheduler` lets you override the runtime scheduling behavior, for example with Nuxt/Vue `nextTick()`
 - `hydrate()` / `afterHydration()` are optional lifecycle hooks for browser-only initialization and post-hydration work; they help keep SSR-sensitive logic out of constructors
 
-## The `Store` Class — Summary
+## The `EnhancedStore` Class — Summary
 
-The `Store` class (see [src/core/EnhancedStore.ts](../src/core/EnhancedStore.ts)) is a wrapper around a `PiniaStore` providing:
+The `EnhancedStore` class (see [src/enhanced-store/EnhancedStore.ts](../src/enhanced-store/EnhancedStore.ts)) is a wrapper around a `PiniaStore` providing:
 
 - **Properties:** `options`, `state`, `store`.
 - **Useful methods:**
@@ -637,13 +639,17 @@ The `Store` class (see [src/core/EnhancedStore.ts](../src/core/EnhancedStore.ts)
   - Protected `traceError(label, error, scope?, payload?, namespace?)` — emits an error event, or reports it with `console.error` when no tracer is configured.
   - Helpers: `stateHas()`, `storeHas()`, `getValue()`.
 
-`Store`, `PluginSubscriber` and `PluginSubscription` share
+`EnhancedStore`, `StoreSubscriber` and `PluginOrchestrator` share
 protected tracing and store-event emission helpers.
 
 ## Testing
 
+- `npm test` — runs the Vitest suite, including the typecheck tests
+  (`*.test-d.ts`).
+- `npm run build` — runs tests, builds the core library and both workspace
+  packages, and checks their published artifacts.
+- `npm run build:demo` — production-builds the example application.
 - `npm run dev` — runs the dedicated demo app in [`demo/`](../demo/). The library build remains `npm run build` and is intentionally kept separate from the demo entry.
-- `npm test` — runs the Vitest suite, including typecheck tests (`*.test-d.ts`) validating type-level contracts such as `StoreOptionsExtensions` merging. Coverage reports are available in `coverage/`.
 - `npm run bundle:check` — measures the emitted bundle size.
 
 ### Dependency leak guard
@@ -671,9 +677,9 @@ resolve the package to `src/`, so no build is needed. See also
 
 | Style | Files | Shows |
 | --- | --- | --- |
-| Class-based | [`demo/plugins/DemoPluginClass.ts`](../demo/plugins/DemoPluginClass.ts), [`demo/core/DemoStore.ts`](../demo/core/DemoStore.ts) | `PluginSubscriber` subclass, `Store` subclass, `hasRequiredKeys` gating, store augmentation (`this.state`, `this.store`), `onAction` / `storeSubscribe`, `trace()` |
+| Class-based | [`demo/plugins/DemoPluginClass.ts`](../demo/plugins/DemoPluginClass.ts), [`demo/core/DemoStore.ts`](../demo/core/DemoStore.ts) | `StoreSubscriber` subclass, `EnhancedStore` subclass, `hasRequiredKeys` gating, store augmentation (`this.state`, `this.store`), `onAction` / `storeSubscribe`, `trace()` |
 | Plain object | [`demo/plugins/demoPluginObject.ts`](../demo/plugins/demoPluginObject.ts) | `createPluginSubscriber()`, per-store opt-in through `storeOptions`, `createTracer`, `traceGroups` |
-| Environment-aware hydration | [`demo/plugins/demoPluginEnvironmentHydration.ts`](../demo/plugins/demoPluginEnvironmentHydration.ts), [`demo/core/VisitorEnvironmentStore.ts`](../demo/core/VisitorEnvironmentStore.ts), [`demo/stores/visitor-environment.ts`](../demo/stores/visitor-environment.ts), [`demo/entry-server.ts`](../demo/entry-server.ts) | One store hydrated by a server-only subscriber (awaited before render and serialization) and a client-only `hydration: 'defer'` subscriber; each is skipped in the other environment; traces via `Store.trace()` and the `onMutation` group |
+| Environment-aware hydration | [`demo/plugins/demoPluginEnvironmentHydration.ts`](../demo/plugins/demoPluginEnvironmentHydration.ts), [`demo/core/VisitorEnvironmentStore.ts`](../demo/core/VisitorEnvironmentStore.ts), [`demo/stores/visitor-environment.ts`](../demo/stores/visitor-environment.ts), [`demo/entry-server.ts`](../demo/entry-server.ts) | One store hydrated by a server-only subscriber (awaited before render and serialization) and a client-only `hydration: 'defer'` subscriber; each is skipped in the other environment; traces via `EnhancedStore.trace()` and the `onMutation` group |
 | Enhanced store | [`demo/stores/enhanced-store.ts`](../demo/stores/enhanced-store.ts), [`demo/components/EnhancedExample.vue`](../demo/components/EnhancedExample.vue) | `defineAStoreCtx` + `getEnhancedStore` consuming the `DemoStore` augmentations |
 | Option typing | [`demo/types/plugin.ts`](../demo/types/plugin.ts) | Extending `StoreOptions` with plugin options |
 | Registration & tracing | [`demo/app.ts`](../demo/app.ts) | `createPlugin()` with several subscribers, `createTraceDevtools()` from `pinia-plugin-subscription-devtools` |

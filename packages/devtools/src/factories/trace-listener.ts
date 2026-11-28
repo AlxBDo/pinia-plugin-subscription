@@ -1,4 +1,4 @@
-import { pluginName, pluginSubscriptionNamespace } from "../utils/constants"
+import { pluginName, pluginOrchestratorNamespace } from "../utils/constants"
 
 import type {
     TraceEventMetadata,
@@ -80,5 +80,5 @@ function createTraceFilter(
 }
 
 function isPluginSubscription(event: TraceEventMetadata): boolean {
-    return event?.source === pluginName && (!event?.namespace || event.namespace.startsWith(pluginSubscriptionNamespace))
+    return event?.source === pluginName && (!event?.namespace || event.namespace.startsWith(pluginOrchestratorNamespace))
 }

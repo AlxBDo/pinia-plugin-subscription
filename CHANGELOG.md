@@ -8,54 +8,56 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
-- Refactored `PluginSubscription` (834 → 271 lines) into focused collaborators in `src/core/`: `ExecutionPolicy` (stateless execution rules), `TraceGroupHelper` (trace groups and safe callback execution), `StoreHooksRegistry` (per-store subscriptions and cleanup, replacing the unused stub), `SubscriberScheduler` (delivery and scheduling tracking) and `StoreHooksBinder` (`$onAction`/`$subscribe` hooks); no public behavior change
+- Refactored the `PluginOrchestrator` into focused collaborators: `ExecutionPolicy` and `SubscriberScheduler` in `src/orchestration/`, `StoreHooksRegistry` and `StoreHooksBinder` in `src/store-hooks/`, and `TraceGroupHelper` in `src/tracing/`; this keeps orchestration, per-store hooks, and tracing responsibilities separate without changing subscriber delivery behavior.
+- Updated the public API names to match the reorganized implementation: import `StoreSubscriber`, `EnhancedStore`, and `PluginOrchestrator` from `pinia-plugin-subscription/helpers`, and use `StoreSubscriberInterface` from `pinia-plugin-subscription/types`.
 
 ### Added
-- SSR demo subscribers are now class-based (`PluginSubscriber` + a `Store` subclass) and emit traces through the tracer `PluginSubscription` provides (`this.trace()` / `this.traceError()`): hydration start/done, errors, and the `onMutation` trace group, all scoped to the store; the per-request tracer registry also listens on the server, so server traces print in the Node terminal and browser traces in the devtools console
+- SSR demo subscribers are now class-based (`StoreSubscriber` + an `EnhancedStore` subclass) and emit traces through the tracer `PluginOrchestrator` provides (`this.trace()` / `this.traceError()`): hydration start/done, errors, and the `onMutation` trace group, all scoped to the store; the per-request tracer registry also listens on the server, so server traces print in the Node terminal and browser traces in the devtools console
 - SSR demo shows a concrete case of environment-aware hydration: one store filled by a server-only subscriber (request data) and a client-only deferred subscriber (browser data), with a server/browser panel layout and a hydration timeline; the `Accept-Language` header is validated before being serialized
 - Added a Vite SSR demo server (`npm run dev:ssr`) with per-request app/plugin instances, async server-side subscriber hydration, and Pinia state serialization for client hydration
 - Demo: `defineAStoreCtx` enhanced-store example; the demo app now resolves the package to `src/` through Vite aliases (no build needed)
 - Added `pinia-plugin-subscription` to the package `keywords`
-- `traceGroups` glossary, exported from `pinia-plugin-subscription/helpers`, building the `groupId` emitted by `PluginSubscription` (`onActionAfter`, `onActionError`, `onMutation`, `reset`); documented in `docs/tracing.md`
+- `traceGroups` glossary, exported from `pinia-plugin-subscription/helpers`, building the `groupId` emitted by `PluginOrchestrator` (`onActionAfter`, `onActionError`, `onMutation`, `reset`); documented in `packages/devtools/docs/tracing.md`
 - `createPluginSubscriber(name, invoke, optionalProps?)` factory, exported from `pinia-plugin-subscription/helpers`, to build plain-object subscribers; documented in `docs/authoring-plugins.md` and used by the demo plugin
-- Added a dedicated tracing guide, `docs/tracing.md`; the README now only presents tracing and links to it
-- Moved the API reference, import subpaths, development, `Store` summary and testing sections from `README.md` to `docs/authoring-plugins.md`
-- Added `trace()` and `traceError()` to `Store` and `PluginSubscription`
+- Added a dedicated tracing guide, `packages/devtools/docs/tracing.md`; the README now only presents tracing and links to it
+- Moved the API reference, import subpaths, development, `EnhancedStore` summary and testing sections from `README.md` to `docs/authoring-plugins.md`
+- Added `trace()` and `traceError()` to `EnhancedStore` and `PluginOrchestrator`
 - Added trace types: `TraceEvent`, `TraceEventMetadata`, `TraceHandler`, `TraceLevel`, `TraceListener`, `TraceListenerRemover` and `TracePayload`
 - Added `check:leaks` script and `scripts/check-dist-leaks.mjs`, guarding published artifacts against non-peer dependency imports in `dist/` (`.js` and `.d.ts`)
 - Added the leak guard to `npm run build` and to the CI workflow
 - Added unit tests covering the tracing system and the leak detection logic
 
 ### Changed
-- `PluginSubscriber` passes the shared event registry to its `Store` instance; both can register event subscriptions.
-- Subscribers now execute in ascending `execution.order` order (default `9`), preserving declaration order for equal priorities; `PluginSubscriber.tracer` exposes the tracer created for that subscriber and passes the same instance to its `Store` factory.
+- `StoreSubscriber` passes the shared event registry to its `EnhancedStore` instance; both can register event subscriptions.
+- Subscribers now execute in ascending `execution.order` order (default `9`), preserving declaration order for equal priorities; `StoreSubscriber.tracer` exposes the tracer created for that subscriber and passes the same instance to its `EnhancedStore` factory.
 - Trace groups follow the lifecycles of a store: `groupId` is now a `/` separated path (`<storeId>/plugin`, `<storeId>/onAction:<name>#<n>`, with `/after` and `/onError` sub-groups, `<storeId>/onMutation#<n>`, `<storeId>/reset#<n>`, `<storeId>/plugin/deferred:<subscriber>#<n>`). Every trace emitted for a store while a group is open, including those of subscribers and `Store` subclasses, joins the innermost one. `traceGroups` builders take the call counter; `TraceGroupId` is removed, and `groupId` is lifted from the payload to the event like `actionId`
 - `storeMutationSubscription` now supports several subscribers per store, like `storeOnActionSubscription`: a single `$subscribe` is registered per store and dispatches to every callback. A failing callback is reported through `traceError` without blocking the others, subscriber names are tracked, and the hook is unsubscribed when the store is disposed
 - `storeOnActionSubscription` now receives the Pinia plugin context; action trace labels include the invoked action name
 - Subscribers deferred with `hydration: 'defer'` now run inside their own trace group (label `subscriber:deferred`, keyed by store scope), which stays open until their asynchronous `hydrate()` / `afterHydration()` settle, so their traces are no longer emitted outside any group once `plugin()` has closed its `context` group. A hydration that never settles can no longer buffer the store's traces forever: the group is force-closed after `deferredTraceGroupTimeout` ms (new option, default 2500) and a `subscriber:deferred:timeout` error is traced
 - Moved the demo application from `src/demo/` to the repository-level `demo/` directory, separating example code from the library source and tracking the demo files in version control.
 - Clarified that SSR tracing registries and plugin instances must be created per request, and added coverage for listener isolation between registries
-- Replaced the `Debug` abstract class with composition: `Store` and `PluginSubscription` no longer extend it and now own a `Tracer`
+- Replaced the `Debug` abstract class with composition: `EnhancedStore` and `PluginOrchestrator` no longer extend it and now own a `Tracer`
 - Trace errors with no matching listener, and failures in listener filters or handlers, are now reported with `console.error` instead of rethrowing the original error
 - Trace payloads are now lazily resolved, so unobserved tracing no longer builds log arguments
-- Internal events now derive namespaces from trace labels, with `PluginSubscription` prefixed by default; store events carry `store.$id` as `scope`
+- Internal events now derive namespaces from trace labels, with `PluginOrchestrator` prefixed by default; store events carry `store.$id` as `scope`
 - `Tracer` now delegates all output decisions to listeners and no longer owns a console or an enabled state
 - Error events are delivered to matching listeners and reported with `console.error` when none match
 - Store trace labels can include the store class name by default, and callers can override the event namespace
 - Excluded `scripts/**` from coverage thresholds, as build tooling is not shipped to consumers
-- `Store`, `PluginSubscriber` and `PluginSubscription` share store-event emission and tracing helpers; `Store` receives the shared event handler from its subscriber.
+- `EnhancedStore`, `StoreSubscriber` and `PluginOrchestrator` share store-event emission and tracing helpers; `EnhancedStore` receives the shared event handler from its subscriber.
 - `Tracer` listener matching no longer allocates intermediate arrays beyond the matched set, and duplicated unhandled-error reporting was factored out
-- The `pluginsubscription` namespace prefix is now a shared constant (`pluginSubscriptionNamespace`) instead of a hard-coded string
+- Devtools now recognizes the `pluginorchestrator` namespace emitted by `PluginOrchestrator` when including context events in filtered traces.
 
 ### Changed (breaking)
+- **Breaking:** renamed the helper exports `PluginSubscriber`, `Store`, and `PluginSubscription` to `StoreSubscriber`, `EnhancedStore`, and `PluginOrchestrator`; the subscriber interface is now `StoreSubscriberInterface`. Update imports from the `helpers` and `types` subpaths.
 - Action event consumers receive an event whose lazy payload is an object with named fields rather than positional callback arguments. See the [event registration guide](docs/authoring-plugins.md#store-event-registration).
 - Registering multiple callbacks for the same event now keeps all callbacks rather than replacing the previous one.
 - The second argument to a subscriber's `invoke()` is now an options object containing `createTracer` and `eventsRegistry`, rather than the tracer factory itself.
 - Replace `PluginSubscriber.storeInstance` with `getStoreInstance(store)` so asynchronous hooks can retrieve the wrapper for their own Pinia store.
-- Class-based subscribers now define a unique `_name` instead of passing a name to `super()`; `PluginSubscriber` takes only its instance factory. `Store` subclasses use `_name` instead of `_className`. `trace()` and `traceError()` are protected, and subclasses configure label prefixes through `traceOptions.prefixLabelWithName` instead of `classNameAddedToTraceNamespace`.
-- Removed `PluginSubscriberWithoutInstance`; use a plain-object subscriber or `PluginSubscriber` with a `Store` subclass.
+- Class-based subscribers now define a unique `_name` instead of passing a name to `super()`; `StoreSubscriber` takes only its instance factory. `EnhancedStore` subclasses use `_name` instead of `_className`. `trace()` and `traceError()` are protected, and subclasses configure label prefixes through `traceOptions.prefixLabelWithName` instead of `classNameAddedToTraceNamespace`.
+- Removed `PluginSubscriberWithoutInstance`; use a plain-object subscriber or `StoreSubscriber` with an `EnhancedStore` wrapper.
 - Move automatic and manual rollback, including their types, to `pinia-plugin-state-snapshots`; register its subscriber explicitly.
-- Move `$reset` ownership and reset callback execution to the state-snapshots package; replace subscriber `resetStoreCallback` with `$onResetStore()`. Callbacks run after state restoration; `PluginSubscription` only orchestrates subscribers.
+- Move `$reset` ownership and reset callback execution to the state-snapshots package; replace subscriber `resetStoreCallback` with `$onResetStore()`. Callbacks run after state restoration; `PluginOrchestrator` only orchestrates subscribers.
 - Store-event subscriber failures no longer propagate to the emitter, and `shouldPropagateError` has been removed. Synchronous failures and async rejections are logged; async subscribers are not awaited.
 - removed the built-in console output of traces (`createConsoleGroupTraceListener`, `ConsoleTraceGroupListener`, `TraceGroupListener`, `TraceListenerGroupBy`, the `groupBy` option of `addListener()`, and the internal console printers). Listeners now only forward events to their own `handler` (a no-op when omitted); `startGroup` / `closeGroup` only maintain the open-group stack that sets `groupId`. Fixed `tracerHandler.journal` not being exposed by the registry
 - The tracing solution moved to the new `pinia-plugin-subscription-devtools` package (`packages/devtools/`, same repository). `pinia-plugin-subscription` now only emits trace events through the `Tracer` / `TracerHandler` contract exported from `pinia-plugin-subscription/types`; without a `tracerHandler` it emits nothing. The compressed package drops from about 117 kB to about 50 kB, and the new package weighs about 19 kB.
@@ -89,7 +91,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking:** removed `createHydrationPlugin()`; use `createPlugin(subscribers, options)` with the hydration and runtime options directly
 - **Breaking:** removed `getExtendingStore()`; use `getEnhancedStore()` and `ctx.extensions.enhancedStore` instead. `getEnhancedStore()` no longer falls back to the deprecated `ctx.extensions.extending` property
 - Removed the `itemState` export from `src/utils/store`
-- **Breaking:** removed `debugLog()` and `logError()` from `Store` and `PluginSubscription` — use `trace()` and `traceError()` instead (see the migration snippet in `docs/tracing.md`)
+- **Breaking:** removed `debugLog()` and `logError()` from the former `Store` and `PluginSubscription` helpers — use `trace()` and `traceError()` instead (see the migration snippet in `packages/devtools/docs/tracing.md`)
 - **Breaking:** removed the obsolete `debug` and custom-console arguments from `createPlugin()`, `PluginSubscription`, `PluginSubscriber`, `Store`, and `Store.customizeStore()`
 - **Breaking:** removed the `debug` argument from subscriber `invoke()`, `hydrate()`, and `afterHydration()` hooks; tracing is now configured exclusively through listeners
 - **Breaking:** removed the legacy `debug` and `console` accessors from `Store` and `PluginSubscription`
