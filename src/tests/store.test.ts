@@ -27,17 +27,18 @@ vi.mock('pinia', async () => {
     }
 })
 
-import Store from '../core/Store'
+import EnhancedStore from '../enhanced-store/EnhancedStore'
 import type { Store as PiniaStore } from 'pinia'
-import type { PluginStoreOptions, StoreClassConstructorParams, StoreOptions } from '../types'
+import type { PluginStoreOptions, EnhancedStoreOptions, StoreOptions } from '../types'
 import type { TraceEvent } from '../types/trace'
-import { defineAStore, defineAStoreCtx, getDefineAStoreSetupContext } from '../utils/store'
+import { defineAStore, defineAStoreCtx } from '../enhanced-store/define-a-store'
+import { getDefineAStoreSetupContext } from '../enhanced-store/setup-context'
 
 const traceRegistry = createTestTracerRegistry()
 const { addListener, clearTraceListeners } = traceRegistry
 const createTracer = traceRegistry.tracerHandler.createTracer
 
-class StoreChild extends Store {
+class StoreChild extends EnhancedStore {
     protected static override _requiredKeys?: string[] | undefined = ['test']
 
     public hasDeniedFirstCharPublic(value: string): boolean {
@@ -59,8 +60,8 @@ class StoreChild extends Store {
 
 describe('Store', () => {
     let mockPiniaStore: PiniaStore
-    let mockOptions: StoreClassConstructorParams
-    let storeInstance: Store
+    let mockOptions: EnhancedStoreOptions
+    let storeInstance: EnhancedStore
     let childStore: StoreChild
 
     beforeEach(() => {
@@ -87,7 +88,7 @@ describe('Store', () => {
             createTracer: () => createTracer('Store')
         }
 
-        storeInstance = new Store(mockPiniaStore, mockOptions)
+        storeInstance = new EnhancedStore(mockPiniaStore, mockOptions)
         childStore = new StoreChild(mockPiniaStore, mockOptions)
     })
 
@@ -99,7 +100,7 @@ describe('Store', () => {
 
         it('should handle undefined storeOptions', () => {
             const emptyOptions = {} as PluginStoreOptions
-            const store = new Store(mockPiniaStore, emptyOptions)
+            const store = new EnhancedStore(mockPiniaStore, emptyOptions)
             expect(store.options).toBeUndefined()
         })
 
@@ -109,7 +110,7 @@ describe('Store', () => {
             }))
             const piniaStore = useStore()
 
-            const store = new Store(piniaStore, { storeOptions: { enhancedStore: true } } as PluginStoreOptions)
+            const store = new EnhancedStore(piniaStore, { storeOptions: { enhancedStore: true } } as PluginStoreOptions)
             const setupContext = getDefineAStoreSetupContext(piniaStore)
 
             expect(setupContext?.extensions.enhancedStore).toBe(store.store)
@@ -121,7 +122,7 @@ describe('Store', () => {
             }))
             const piniaStore = useStore()
 
-            new Store(piniaStore, { storeOptions: {} } as PluginStoreOptions)
+            new EnhancedStore(piniaStore, { storeOptions: {} } as PluginStoreOptions)
             const setupContext = getDefineAStoreSetupContext(piniaStore)
 
             expect(setupContext?.extensions.enhancedStore).toBeUndefined()
@@ -195,7 +196,7 @@ describe('Store', () => {
 
         it('should wrap primitive values in ref for composition API', () => {
             ; (mockPiniaStore as any)._isOptionsAPI = false
-            storeInstance = new Store(mockPiniaStore, mockOptions)
+            storeInstance = new EnhancedStore(mockPiniaStore, mockOptions)
 
             storeInstance.state = {}
             storeInstance.addToState('count', 42)
@@ -206,7 +207,7 @@ describe('Store', () => {
 
         it('should not wrap existing refs', () => {
             ; (mockPiniaStore as any)._isOptionsAPI = false
-            storeInstance = new Store(mockPiniaStore, mockOptions)
+            storeInstance = new EnhancedStore(mockPiniaStore, mockOptions)
 
             const refValue = ref('test')
             storeInstance.state = {}
@@ -227,22 +228,22 @@ describe('Store', () => {
     })
 
     describe('customizeStore (static)', () => {
-        it('should create a Store instance when options.storeOptions exists', () => {
+        it('should create a EnhancedStore instance when options.storeOptions exists', () => {
             const options = { storeOptions: { test: true } as StoreOptions }
-            const result = StoreChild.customizeStore<Store>(mockPiniaStore, options)
+            const result = StoreChild.customizeStore<EnhancedStore>(mockPiniaStore, options)
 
-            expect(result).toBeInstanceOf(Store)
+            expect(result).toBeInstanceOf(EnhancedStore)
         })
 
         it('should return undefined when storeOptions is missing', () => {
             const options = {} as PluginStoreOptions
-            const result = Store.customizeStore<Store>(mockPiniaStore, options)
+            const result = EnhancedStore.customizeStore<EnhancedStore>(mockPiniaStore, options)
 
             expect(result).toBeUndefined()
         })
 
         it('should work with custom Store subclass', () => {
-            class CustomStore extends Store {
+            class CustomStore extends EnhancedStore {
                 protected static override _requiredKeys?: string[] | undefined = ['test']
                 getCustomValue() {
                     return 'custom'
@@ -373,7 +374,7 @@ describe('Store', () => {
                     customOptions: { key: 'value' }
                 } as unknown as StoreOptions
             }
-            storeInstance = new Store(mockPiniaStore, options)
+            storeInstance = new EnhancedStore(mockPiniaStore, options)
 
             const result = storeInstance.getOption('customOptions')
             expect(result).toEqual({ key: 'value' })
@@ -381,14 +382,14 @@ describe('Store', () => {
 
         it('should return undefined for non-existent option', () => {
             const options: PluginStoreOptions = { storeOptions: {} as StoreOptions }
-            storeInstance = new Store(mockPiniaStore, options)
+            storeInstance = new EnhancedStore(mockPiniaStore, options)
 
             const result = storeInstance.getOption('debug')
             expect(result).toBeUndefined()
         })
 
         it('should return undefined when options is undefined', () => {
-            storeInstance = new Store(mockPiniaStore, {} as PluginStoreOptions)
+            storeInstance = new EnhancedStore(mockPiniaStore, {} as PluginStoreOptions)
 
             const result = storeInstance.getOption('debug')
             expect(result).toBeUndefined()
@@ -488,14 +489,14 @@ describe('Store', () => {
     describe('isOptionApi', () => {
         it('should return true when store uses Options API', () => {
             ; (mockPiniaStore as any)._isOptionsAPI = true
-            storeInstance = new Store(mockPiniaStore, mockOptions)
+            storeInstance = new EnhancedStore(mockPiniaStore, mockOptions)
 
             expect(storeInstance.isOptionApi()).toBe(true)
         })
 
         it('should return false when store uses Composition API', () => {
             ; (mockPiniaStore as any)._isOptionsAPI = false
-            storeInstance = new Store(mockPiniaStore, mockOptions)
+            storeInstance = new EnhancedStore(mockPiniaStore, mockOptions)
 
             expect(storeInstance.isOptionApi()).toBe(false)
         })
@@ -526,14 +527,14 @@ describe('Store', () => {
 
         it('should return undefined for onAction when not set', () => {
             // ensure not set
-            storeInstance = new Store(mockPiniaStore, mockOptions)
+            storeInstance = new EnhancedStore(mockPiniaStore, mockOptions)
 
             expect(storeInstance.onAction).toBeUndefined()
         })
 
         it('should return undefined for storeSubscribe when not set', () => {
             // ensure not set
-            storeInstance = new Store(mockPiniaStore, mockOptions)
+            storeInstance = new EnhancedStore(mockPiniaStore, mockOptions)
 
             expect(storeInstance.storeSubscribe).toBeUndefined()
         })
@@ -607,7 +608,7 @@ describe('Store', () => {
 
         it('should correctly identify Option vs Composition API behavior', () => {
             ; (mockPiniaStore as any)._isOptionsAPI = false
-            const compositionStore = new Store(mockPiniaStore, mockOptions)
+            const compositionStore = new EnhancedStore(mockPiniaStore, mockOptions)
 
             compositionStore.state = {}
             compositionStore.addToState('prop', 'value')

@@ -14,7 +14,7 @@ export default defineConfig({
     lib: {
       entry: {
         index: resolve(__dirname, 'src/lib/main.ts'),
-        helpers: resolve(__dirname, 'src/helpers/index.ts'),
+        helpers: resolve(__dirname, 'src/lib/helpers.ts'),
       },
       name: pluginName,
       formats: ['es'],

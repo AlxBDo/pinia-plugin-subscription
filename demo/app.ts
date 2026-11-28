@@ -3,7 +3,7 @@ import { createPinia, type StateTree } from 'pinia'
 import { createPlugin } from 'pinia-plugin-subscription'
 import { createTraceDevtools } from 'pinia-plugin-subscription-devtools'
 import { StateSnapshotsSubscriber } from 'pinia-plugin-state-snapshots'
-import type { PluginRuntimeEnvironment, PluginSubscriberInterface } from 'pinia-plugin-subscription/types'
+import type { PluginRuntimeEnvironment, StoreSubscriberInterface } from 'pinia-plugin-subscription/types'
 import { ExtendsPiniaStore } from 'pinia-plugin-extending-store'
 
 import App from './App.vue'
@@ -13,7 +13,7 @@ import { createDemoPluginObject } from './plugins/demoPluginObject'
 export function createDemoApp(
     runtimeEnvironment: PluginRuntimeEnvironment,
     initialState?: StateTree,
-    extraSubscribers: PluginSubscriberInterface[] = []
+    extraSubscribers: StoreSubscriberInterface[] = []
 ) {
     const app = createSSRApp(App)
     const pinia = createPinia()
@@ -26,7 +26,7 @@ export function createDemoApp(
     const { registry: tracerRegistry } = createTraceDevtools()
     // Override store reset
     StateSnapshotsSubscriber.overrideReset = true
-    const subscribers: PluginSubscriberInterface[] = [
+    const subscribers: StoreSubscriberInterface[] = [
         createDemoPluginClass(),
         createDemoPluginObject(),
         ExtendsPiniaStore,

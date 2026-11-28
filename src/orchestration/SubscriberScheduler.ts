@@ -6,13 +6,13 @@ import type { PiniaPluginContext, Store } from "pinia"
 import type { AnyObject } from "../types"
 import type { TraceReporter } from "../types/core"
 import type {
-    PluginSubscriber,
-    PluginSubscription as PluginSubscriptionDefinition,
+    StoreSubscriberInterface,
+    PluginOrchestrator,
     PluginSubscriptions
 } from "../types/plugin"
 import type ExecutionPolicy from "./ExecutionPolicy"
-import type StoreSubscriptionsRegistry from "./StoreSubscriptionsRegistry"
-import type TraceGroupHelper from "./TraceGroupHelper"
+import type StoreHooksRegistry from "../store-hooks/StoreHooksRegistry"
+import type TraceGroupHelper from "../tracing/TraceGroupHelper"
 
 function clearKeysByPrefix(keys: Set<string>, prefix: string): void {
     for (const key of Array.from(keys)) {
@@ -23,10 +23,10 @@ function clearKeysByPrefix(keys: Set<string>, prefix: string): void {
 }
 
 /** Delivers subscriptions to plugins and tracks which subscribers/subscriptions already ran or are scheduled. */
-export default class SubscriptionDeliverer {
+export default class SubscriberScheduler {
     private _groups: TraceGroupHelper
     private _policy: ExecutionPolicy
-    private _registry: StoreSubscriptionsRegistry
+    private _registry: StoreHooksRegistry
     private _reporter: TraceReporter
     private _subscribersDelivered: Set<string> = new Set()
     private _subscribersScheduled: Set<string> = new Set()
@@ -35,7 +35,7 @@ export default class SubscriptionDeliverer {
 
     constructor(
         policy: ExecutionPolicy,
-        registry: StoreSubscriptionsRegistry,
+        registry: StoreHooksRegistry,
         groups: TraceGroupHelper,
         reporter: TraceReporter
     ) {
@@ -54,7 +54,7 @@ export default class SubscriptionDeliverer {
         clearKeysByPrefix(this._subscriptionsScheduled, keyPrefix)
     }
 
-    defineSubscriberKey(subscriber: PluginSubscriber, store: Store): string {
+    defineSubscriberKey(subscriber: StoreSubscriberInterface, store: Store): string {
         return getStoreInstanceScopedKey(subscriber.name, store)
     }
 
@@ -85,9 +85,9 @@ export default class SubscriptionDeliverer {
      */
     queueSubscriberExecution(
         context: PiniaPluginContext,
-        subscriber: PluginSubscriber,
+        subscriber: StoreSubscriberInterface,
         subscriberKey: string,
-        execute: (context: PiniaPluginContext, subscriber: PluginSubscriber) => Promise<unknown> | undefined
+        execute: (context: PiniaPluginContext, subscriber: StoreSubscriberInterface) => Promise<unknown> | undefined
     ): void {
         const scheduler = this._policy.resolveHydrationScheduler(subscriber)
 
@@ -157,7 +157,7 @@ export default class SubscriptionDeliverer {
     subscriptionDeliverySafely(
         { store, options }: PiniaPluginContext,
         pluginName: string,
-        pluginSubscription: PluginSubscriptionDefinition
+        pluginSubscription: PluginOrchestrator
     ): void {
         try {
             if (this._subscriptionsDelivered.has(this.defineSubscriptionKey(pluginName, store))) {

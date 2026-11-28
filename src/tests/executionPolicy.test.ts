@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
-import ExecutionPolicy from '../core/ExecutionPolicy'
+import ExecutionPolicy from '../orchestration/ExecutionPolicy'
 
-import type { PluginSubscriber } from '../types/plugin'
+import type { StoreSubscriberInterface } from '../types/plugin'
 
-const subscriber = (props: Partial<PluginSubscriber> = {}) => ({ name: 'sub', ...props }) as PluginSubscriber
+const subscriber = (props: Partial<StoreSubscriberInterface> = {}) => ({ name: 'sub', ...props }) as StoreSubscriberInterface
 
 describe('ExecutionPolicy', () => {
     it('merges execution options: defaults < global < subscriber < per-subscriber override', () => {

@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
-- Refactored `PluginSubscription` (834 → 271 lines) into focused collaborators in `src/core/`: `ExecutionPolicy` (stateless execution rules), `TraceGroupHelper` (trace groups and safe callback execution), `StoreSubscriptionsRegistry` (per-store subscriptions and cleanup, replacing the unused stub), `SubscriptionDeliverer` (delivery and scheduling tracking) and `StoreActionExecutor` (`$onAction`/`$subscribe` hooks); no public behavior change
+- Refactored `PluginSubscription` (834 → 271 lines) into focused collaborators in `src/core/`: `ExecutionPolicy` (stateless execution rules), `TraceGroupHelper` (trace groups and safe callback execution), `StoreHooksRegistry` (per-store subscriptions and cleanup, replacing the unused stub), `SubscriberScheduler` (delivery and scheduling tracking) and `StoreHooksBinder` (`$onAction`/`$subscribe` hooks); no public behavior change
 
 ### Added
 - SSR demo subscribers are now class-based (`PluginSubscriber` + a `Store` subclass) and emit traces through the tracer `PluginSubscription` provides (`this.trace()` / `this.traceError()`): hydration start/done, errors, and the `onMutation` trace group, all scoped to the store; the per-request tracer registry also listens on the server, so server traces print in the Node terminal and browser traces in the devtools console
@@ -163,7 +163,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Added `execution` and `hydrationScheduler` support on `PluginSubscriber` / `PluginSubscriberInterface`.
 - Added `createHydrationPlugin()` as the dedicated Nuxt / SSR hydration helper.
-- Added `PluginSubscriptionOptions` for hydration-specific runtime overrides without changing the default `createPlugin()` API.
+- Added `PluginOrchestratorOptions` for hydration-specific runtime overrides without changing the default `createPlugin()` API.
 - Added optional `hydrate()` and `afterHydration()` lifecycle hooks to the subscriber and base `Store` contract for SSR-safe initialization logic.
 
 ### Changed

@@ -1,19 +1,19 @@
-import { PluginEvent } from "./Plugin"
+import TraceableEmitter from "../tracing/TraceableEmitter"
 import { PLUGIN, STORE, SUBSCRIBER } from "../dictionaries/plugin-subscription-event"
 import { isEmpty } from "../utils/validation"
 import { pluginName } from "../utils/constants"
 import { createEventsRegistry } from "../factories/events-registry"
 import { traceGroups } from "../utils/traceGroups"
 import ExecutionPolicy from "./ExecutionPolicy"
-import StoreActionExecutor from "./StoreActionExecutor"
-import StoreSubscriptionsRegistry from "./StoreSubscriptionsRegistry"
-import SubscriptionDeliverer from "./SubscriptionDeliverer"
-import TraceGroupHelper from "./TraceGroupHelper"
+import StoreHooksBinder from "../store-hooks/StoreHooksBinder"
+import StoreHooksRegistry from "../store-hooks/StoreHooksRegistry"
+import SubscriberScheduler from "./SubscriberScheduler"
+import TraceGroupHelper from "../tracing/TraceGroupHelper"
 
 import type { PiniaPluginContext, Store } from "pinia"
 import type {
-    PluginSubscriber,
-    PluginSubscriptionOptions,
+    StoreSubscriberInterface,
+    PluginOrchestratorOptions,
     PluginSubscriptions,
     StoreMutationSubscription
 } from "../types/plugin"
@@ -22,19 +22,19 @@ import type {
  * Sequences the subscribers of a store: for each one, consults the execution policy, schedules or runs it,
  * then delegates the subscriptions bookkeeping, delivery and action/mutation hooks to dedicated collaborators.
  */
-export default class PluginSubscription extends PluginEvent {
+export default class PluginOrchestrator extends TraceableEmitter {
     protected _eventsRegistry = createEventsRegistry()
-    protected _name: string = 'PluginSubscription'
-    private _actionExecutor: StoreActionExecutor
-    private _deliverer: SubscriptionDeliverer
+    protected _name: string = 'PluginOrchestrator'
+    private _actionExecutor: StoreHooksBinder
+    private _deliverer: SubscriberScheduler
     private _groups: TraceGroupHelper
-    private _options?: PluginSubscriptionOptions
+    private _options?: PluginOrchestratorOptions
     private _policy: ExecutionPolicy
-    private _registry: StoreSubscriptionsRegistry
-    private _subscribers: PluginSubscriber[] = []
+    private _registry: StoreHooksRegistry
+    private _subscribers: StoreSubscriberInterface[] = []
     private _subscriptions: PluginSubscriptions[] = []
 
-    set subscribers(subscribers: PluginSubscriber[]) {
+    set subscribers(subscribers: StoreSubscriberInterface[]) {
         this._subscribers = subscribers
     }
 
@@ -45,8 +45,8 @@ export default class PluginSubscription extends PluginEvent {
     }
 
     constructor(
-        subscribers: PluginSubscriber[],
-        options?: PluginSubscriptionOptions
+        subscribers: StoreSubscriberInterface[],
+        options?: PluginOrchestratorOptions
     ) {
         super({ prefixLabelWithName: true })
         this._options = options
@@ -66,14 +66,14 @@ export default class PluginSubscription extends PluginEvent {
         })
 
         const reporter = {
-            trace: (...args: Parameters<PluginEvent['trace']>) => this.trace(...args),
-            traceError: (...args: Parameters<PluginEvent['traceError']>) => this.traceError(...args)
+            trace: (...args: Parameters<TraceableEmitter['trace']>) => this.trace(...args),
+            traceError: (...args: Parameters<TraceableEmitter['traceError']>) => this.traceError(...args)
         }
         this._policy = new ExecutionPolicy(options)
-        this._registry = new StoreSubscriptionsRegistry()
+        this._registry = new StoreHooksRegistry()
         this._groups = new TraceGroupHelper(options, reporter)
-        this._deliverer = new SubscriptionDeliverer(this._policy, this._registry, this._groups, reporter)
-        this._actionExecutor = new StoreActionExecutor(
+        this._deliverer = new SubscriberScheduler(this._policy, this._registry, this._groups, reporter)
+        this._actionExecutor = new StoreHooksBinder(
             this._registry,
             this._groups,
             {
@@ -86,7 +86,7 @@ export default class PluginSubscription extends PluginEvent {
     }
 
     /** @returns A promise settling once asynchronous hydration hooks are done, undefined when everything ran synchronously. */
-    private executeSubscriber(context: PiniaPluginContext, subscriber: PluginSubscriber): Promise<unknown> | undefined {
+    private executeSubscriber(context: PiniaPluginContext, subscriber: StoreSubscriberInterface): Promise<unknown> | undefined {
         const subscriberKey = this._deliverer.defineSubscriberKey(subscriber, context.store)
 
         if (this._deliverer.isSubscriberDelivered(subscriberKey)) {
@@ -147,7 +147,7 @@ export default class PluginSubscription extends PluginEvent {
         return pending
     }
 
-    private executeSubscriberSafely(context: PiniaPluginContext, subscriber: PluginSubscriber): Promise<unknown> | undefined {
+    private executeSubscriberSafely(context: PiniaPluginContext, subscriber: StoreSubscriberInterface): Promise<unknown> | undefined {
         try {
             return this.executeSubscriber(context, subscriber)
         } catch (e) {
@@ -238,7 +238,7 @@ export default class PluginSubscription extends PluginEvent {
         this.emit(store, PLUGIN.EXECUTION.END)
     }
 
-    private registerMutationSubscription(subscriber: PluginSubscriber, subscription: StoreMutationSubscription): void {
+    private registerMutationSubscription(subscriber: StoreSubscriberInterface, subscription: StoreMutationSubscription): void {
         const { store, callback } = subscription()
 
         if (!store || !callback) {
@@ -249,7 +249,7 @@ export default class PluginSubscription extends PluginEvent {
         this._actionExecutor.hookStoreMutations(store)
     }
 
-    private registerOnActionSubscription(subscriber: PluginSubscriber, context: PiniaPluginContext): void {
+    private registerOnActionSubscription(subscriber: StoreSubscriberInterface, context: PiniaPluginContext): void {
         const { store, callback } = subscriber?.storeOnActionSubscription?.(context) ?? {}
 
         if (!store || !callback) {

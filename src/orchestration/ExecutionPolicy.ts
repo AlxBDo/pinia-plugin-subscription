@@ -2,8 +2,8 @@ import type {
     PluginExecutionOptions,
     PluginHydrationScheduler,
     PluginRuntimeEnvironment,
-    PluginSubscriber,
-    PluginSubscriptionOptions
+    StoreSubscriberInterface,
+    PluginOrchestratorOptions
 } from "../types/plugin"
 
 export const defaultPluginExecution: Required<PluginExecutionOptions> = {
@@ -24,9 +24,9 @@ export function defaultHydrationScheduler(callback: () => void): void {
 /** Stateless rules deciding whether, when and how a subscriber runs. */
 export default class ExecutionPolicy {
     private _hydrationScheduler: PluginHydrationScheduler
-    private _options?: PluginSubscriptionOptions
+    private _options?: PluginOrchestratorOptions
 
-    constructor(_options?: PluginSubscriptionOptions) {
+    constructor(_options?: PluginOrchestratorOptions) {
         this._options = _options
         this._hydrationScheduler = _options?.hydrationScheduler ?? defaultHydrationScheduler
     }
@@ -40,7 +40,7 @@ export default class ExecutionPolicy {
         return this._hydrationScheduler
     }
 
-    resolveExecution(subscriber: PluginSubscriber): Required<PluginExecutionOptions> {
+    resolveExecution(subscriber: StoreSubscriberInterface): Required<PluginExecutionOptions> {
         return {
             ...defaultPluginExecution,
             ...(this._options?.execution ?? {}),
@@ -49,7 +49,7 @@ export default class ExecutionPolicy {
         }
     }
 
-    resolveHydrationScheduler(subscriber: Pick<PluginSubscriber, 'hydrationScheduler'>): PluginHydrationScheduler {
+    resolveHydrationScheduler(subscriber: Pick<StoreSubscriberInterface, 'hydrationScheduler'>): PluginHydrationScheduler {
         return subscriber.hydrationScheduler ?? this._hydrationScheduler
     }
 

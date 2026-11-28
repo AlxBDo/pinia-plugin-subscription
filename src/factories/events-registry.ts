@@ -1,10 +1,10 @@
 import { createEventsSubscriber } from './events-subscriber'
 import { createMessengerRegistry } from './messenger-registry'
-import EventsEmitter from '../events/events-emitter'
+import EventsEmitter from '../events/EventsEmitter'
 import Messenger from '../services/messenger'
 import { generateUniqueId } from '../utils/id'
-import StoresEventsSubscriptionsRegistry from '../events/stores-events-subscriptions-registry'
-import type EventSubscriber from '../events/events-subscriber'
+import StoresEventsSubscriptionsRegistry from '../events/StoresEventsSubscriptions-registry'
+import type EventSubscriber from '../events/EventsSubscriber'
 import type { EventSubscription } from '../types/events'
 
 

@@ -1,5 +1,5 @@
 import { createPinia, defineStore } from 'pinia'
-import { PluginSubscription } from 'pinia-plugin-subscription/helpers'
+import { PluginOrchestrator } from 'pinia-plugin-subscription/helpers'
 import { createApp } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import StateSnapshots from '../core/StateSnapshots'
@@ -29,7 +29,7 @@ function createContext(storeOptions?: PiniaPluginContext['options']['storeOption
 }
 
 function install(context: PiniaPluginContext, subscriber = new StateSnapshotsSubscriberClass()) {
-    new PluginSubscription([subscriber]).plugin(context)
+    new PluginOrchestrator([subscriber]).plugin(context)
     return subscriber
 }
 
@@ -79,7 +79,7 @@ describe('StateSnapshots', () => {
     it('installs and rolls back independently for store instances with the same id', () => {
         const first = createContext({ rollbackAfterFailure: { update: ['count'] } })
         const second = createContext({ rollbackAfterFailure: { update: ['count'] } })
-        const plugin = new PluginSubscription([new StateSnapshotsSubscriberClass()])
+        const plugin = new PluginOrchestrator([new StateSnapshotsSubscriberClass()])
         plugin.plugin(first)
         plugin.plugin(second)
 

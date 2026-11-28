@@ -14,7 +14,7 @@ export interface StoreCleanupHandlers {
 }
 
 /** Holds the per-store onAction/onMutation subscriptions and the per-action after/onError callbacks. */
-export default class StoreSubscriptionsRegistry {
+export default class StoreHooksRegistry {
     private _afterCallbacks: Record<string, StoreOnActionAfterCallbackParameter[]> = {}
     private _disposedStores: WeakSet<Store> = new WeakSet()
     private _errorCallbacks: Record<string, Array<(error: unknown) => void>> = {}
@@ -27,12 +27,12 @@ export default class StoreSubscriptionsRegistry {
 
     addOnActionAfterCallback(actionName: string, store: Store, callback: StoreOnActionAfterCallbackParameter): void {
         const key = getStoreInstanceScopedKey(actionName, store)
-        ; (this._afterCallbacks[key] ??= []).push(callback)
+            ; (this._afterCallbacks[key] ??= []).push(callback)
     }
 
     addOnActionOnErrorCallback(actionName: string, store: Store, callback: (error: unknown) => void): void {
         const key = getStoreInstanceScopedKey(actionName, store)
-        ; (this._errorCallbacks[key] ??= []).push(callback)
+            ; (this._errorCallbacks[key] ??= []).push(callback)
     }
 
     addOnActionSubscription(store: Store, callback: StoreOnActionSubscriptionCallback, subscriberName: string): void {

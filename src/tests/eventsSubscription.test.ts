@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import Event from '../events/event'
-import EventSubscription from '../events/events-subscription'
+import EventSubscription from '../events/EventsSubscription'
 import { createEventsRegistry } from '../factories/events-registry'
 import { registerInstance } from '../utils/id'
 

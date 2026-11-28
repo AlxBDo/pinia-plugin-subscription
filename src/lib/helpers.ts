@@ -1,13 +1,13 @@
-export { default as PluginSubscriber } from '../core/PluginSubscriber'
-export { default as PluginSubscription } from '../core/PluginSubscription'
-export { default as Store } from '../core/Store'
+export { default as StoreSubscriber } from '../subscribers/StoreSubscriber'
+export { default as PluginOrchestrator } from '../orchestration/PluginOrchestrator'
+export { default as EnhancedStore } from '../enhanced-store/EnhancedStore'
 export { getActionStoreKey, getStoreKeyPrefix, hasDeniedFirstChar } from '../utils/store'
 export { isEmpty } from '../utils/validation'
 export { createPluginSubscriber } from '../factories/plugin-subscriber'
 export {
     getDefineAStoreSetupContext,
     setEnhancedStore
-} from "../utils/store"
+} from "../enhanced-store/setup-context"
 export {
     PLUGIN as PLUGIN_EVENTS,
     STORE as STORE_EVENTS,

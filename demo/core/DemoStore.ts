@@ -1,15 +1,15 @@
-import { Store, STORE_EVENTS } from 'pinia-plugin-subscription/helpers'
+import { EnhancedStore, STORE_EVENTS } from 'pinia-plugin-subscription/helpers'
 
 import type { StateTree, Store as PiniaStore, SubscriptionCallbackMutation } from "pinia"
 import type {
     PluginStoreOptions,
-    PluginSubscriptionOptions,
+    PluginOrchestratorOptions,
     StoreOnActionCallbackParameters
 } from 'pinia-plugin-subscription/types'
 import type { DemoPluginClassOptions } from '../types/plugin'
 
 
-export default class DemoStore extends Store {
+export default class DemoStore extends EnhancedStore {
     protected _name: string = 'DemoStore'
     protected static _requiredKeys?: string[] = ['active']
     private _storesAugmented: WeakSet<PiniaStore> = new WeakSet()
@@ -33,7 +33,7 @@ export default class DemoStore extends Store {
         }
     }
 
-    protected static hasRequiredKeys(options: DemoPluginClassOptions & PluginStoreOptions & PluginSubscriptionOptions): boolean {
+    protected static hasRequiredKeys(options: DemoPluginClassOptions & PluginStoreOptions & PluginOrchestratorOptions): boolean {
         // Plugin is executed only if the hasRequiredKeys check passes
         return options.active === true
     }

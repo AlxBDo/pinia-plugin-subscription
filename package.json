@@ -31,7 +31,7 @@
       "import": "./dist/pinia-plugin-subscription.js"
     },
     "./helpers": {
-      "types": "./dist/helpers/index.d.ts",
+      "types": "./dist/lib/helpers.d.ts",
       "import": "./dist/helpers.js"
     },
     "./types": {
@@ -43,7 +43,7 @@
   "typesVersions": {
     "*": {
       "helpers": [
-        "./dist/helpers/index.d.ts"
+        "./dist/lib/helpers.d.ts"
       ],
       "types": [
         "./dist/types/index.d.ts"

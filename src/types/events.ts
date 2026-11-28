@@ -1,6 +1,6 @@
-import type EventSubscriber from '../events/events-subscriber'
+import type EventSubscriber from '../events/EventsSubscriber'
 import type { MessengerRegistry } from "../types/messenger"
-import type StoresEventsSubscriptionsRegistry from '../events/stores-events-subscriptions-registry'
+import type StoresEventsSubscriptionsRegistry from '../events/StoresEventsSubscriptions-registry'
 
 
 export interface Event {

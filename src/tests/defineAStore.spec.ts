@@ -30,10 +30,12 @@ vi.mock('pinia', async () => {
 import {
     defineAStore,
     defineAStoreCtx,
+} from '../enhanced-store/define-a-store'
+import {
     getDefineAStoreSetupContext,
     getEnhancedStore,
     setEnhancedStore
-} from '../utils/store'
+} from '../enhanced-store/setup-context'
 
 describe('defineAStore setup context', () => {
     beforeEach(() => {

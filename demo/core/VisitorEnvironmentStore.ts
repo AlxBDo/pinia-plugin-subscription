@@ -1,4 +1,4 @@
-import { Store } from 'pinia-plugin-subscription/helpers'
+import { EnhancedStore } from 'pinia-plugin-subscription/helpers'
 
 import type { StateTree, Store as PiniaStore, SubscriptionCallbackMutation } from 'pinia'
 import type { StoreClassConstructorParams } from 'pinia-plugin-subscription/types'
@@ -10,7 +10,7 @@ import type {
 } from '../types/plugin'
 
 // Traces come from the tracer PluginSubscription hands over to the subscriber (this.trace / this.traceError).
-export default class VisitorEnvironmentStore extends Store {
+export default class VisitorEnvironmentStore extends EnhancedStore {
     protected _name: string = 'VisitorEnvironmentStore'
 
     constructor(store: PiniaStore, options: StoreClassConstructorParams) {

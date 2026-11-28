@@ -443,7 +443,7 @@ pinia.use(createPlugin([persistedStateSubscriber], {
 ```
 
 `createPlugin(subscribers, options?)` accepts
-`PluginSubscriptionOptions`:
+`PluginOrchestratorOptions`:
 
 | Option | Type | Description |
 | --- | --- | --- |

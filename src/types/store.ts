@@ -12,6 +12,9 @@ import type { Ref } from "vue";
 
 export type CustomStore<TStore, TState> = Store & TStore & TState & PiniaCustomProperties & StoreDefinition
 
+export type DefineAStoreSetup<S, TExtraExtensions extends Record<string, unknown> = EmptyExtensions> =
+    (ctx: DefineAStoreSetupContext<S, TExtraExtensions>) => S
+
 /**
  * Store definition returned by `defineAStore`/`defineAStoreCtx` when explicit
  * store/state types are provided, e.g. for stores augmented by plugins with

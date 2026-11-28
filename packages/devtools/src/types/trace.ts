@@ -148,7 +148,7 @@ export type TraceRegistry = {
     /** Journal of every emitted event. Only defined when the `journal` registry option is enabled. */
     journal?: TraceJournal
 
-    /** Handler to pass to the plugin through `PluginSubscriptionOptions.tracerHandler`. */
+    /** Handler to pass to the plugin through `PluginOrchestratorOptions.tracerHandler`. */
     tracerHandler: TracerHandler
 }
 

@@ -179,13 +179,13 @@ export const myStoreSubscriber = new MyPluginSubscriber()
 ```ts
 import { PluginSubscriber, Store } from 'pinia-plugin-subscription/helpers'
 import type { Store as PiniaStore } from 'pinia'
-import type { StoreClassConstructorParams } from 'pinia-plugin-subscription/types'
+import type { EnhancedStoreOptions } from 'pinia-plugin-subscription/types'
 
 class MyPlugin extends Store {
   protected override _name: string = 'MyPlugin'
   protected static override _requiredKeys?: string[] = ['my-plugin-option']
 
-  constructor(store: PiniaStore, options: StoreClassConstructorParams) {
+  constructor(store: PiniaStore, options: EnhancedStoreOptions) {
     super(store, options)
     this.doSomething()
   }
@@ -480,10 +480,10 @@ import { PluginSubscriber, Store } from 'pinia-plugin-subscription/helpers'
 For type-only imports, prefer the dedicated public types entry:
 
 ```ts
-import type { PluginSubscriptionOptions } from 'pinia-plugin-subscription/types'
+import type { PluginOrchestratorOptions } from 'pinia-plugin-subscription/types'
 ```
 
-### `createPlugin(subscribers: PluginSubscriber[], options?: PluginSubscriptionOptions): PiniaPlugin`
+### `createPlugin(subscribers: PluginSubscriber[], options?: PluginOrchestratorOptions): PiniaPlugin`
 
 Creates and returns a Pinia plugin from the provided `subscribers`. Each
 subscriber is invoked when a store is registered. The optional `options`
@@ -623,7 +623,7 @@ The example above shows the recommended pattern for SSR / Nuxt-safe plugins:
 
 ## The `Store` Class — Summary
 
-The `Store` class (see [src/core/Store.ts](../src/core/Store.ts)) is a wrapper around a `PiniaStore` providing:
+The `Store` class (see [src/core/EnhancedStore.ts](../src/core/EnhancedStore.ts)) is a wrapper around a `PiniaStore` providing:
 
 - **Properties:** `options`, `state`, `store`.
 - **Useful methods:**

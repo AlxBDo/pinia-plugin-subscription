@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { PiniaPluginContext } from 'pinia'
-import PluginSubscriber from '../core/PluginSubscriber'
-import PluginSubscription from '../core/PluginSubscription'
-import Store from '../core/Store'
+import StoreSubscriber from '../subscribers/StoreSubscriber'
+import PluginOrchestrator from '../orchestration/PluginOrchestrator'
+import EnhancedStore from '../enhanced-store/EnhancedStore'
 import { createEventsRegistry } from '../factories/events-registry'
 import { createTestTracerRegistry } from './support/testTracer'
 
@@ -13,7 +13,7 @@ function createContext(store: any): PiniaPluginContext {
     } as unknown as PiniaPluginContext
 }
 
-describe('PluginSubscriber (abstract)', () => {
+describe('StoreSubscriber (abstract)', () => {
     beforeEach(() => {
         vi.clearAllMocks()
     })
@@ -21,7 +21,7 @@ describe('PluginSubscriber (abstract)', () => {
     it('should expose the name provided in constructor', () => {
         const createInstance = vi.fn()
 
-        const subscriber = new (class extends PluginSubscriber<any> {
+        const subscriber = new (class extends StoreSubscriber<any> {
             protected _name: string = 'my-plugin'
             constructor() { super(createInstance) }
         })()
@@ -33,9 +33,9 @@ describe('PluginSubscriber (abstract)', () => {
     it('looks up wrappers by store identity and preserves other entries when creation fails', () => {
         const createInstance = vi.fn((store: PiniaPluginContext['store']) => {
             if (store.$id === 'skipped') return undefined
-            return new Store(store, {})
+            return new EnhancedStore(store, {})
         })
-        const subscriber = new (class extends PluginSubscriber<Store> {
+        const subscriber = new (class extends StoreSubscriber<EnhancedStore> {
             protected _name: string = 'my-plugin'
             constructor() { super(createInstance) }
         })()
@@ -72,9 +72,9 @@ describe('PluginSubscriber (abstract)', () => {
         const hydrated: unknown[] = []
         const afterHydrated: unknown[] = []
 
-        class Subscriber extends PluginSubscriber<Store> {
+        class Subscriber extends StoreSubscriber<EnhancedStore> {
             protected _name = 'concurrent'
-            constructor() { super((store, options) => new Store(store, options)) }
+            constructor() { super((store, options) => new EnhancedStore(store, options)) }
 
             override async hydrate(context: PiniaPluginContext): Promise<void> {
                 await gates.get(context.store)!.pending
@@ -88,7 +88,7 @@ describe('PluginSubscriber (abstract)', () => {
         }
 
         const subscriber = new Subscriber()
-        const plugin = new PluginSubscription([subscriber])
+        const plugin = new PluginOrchestrator([subscriber])
         plugin.plugin(first)
         plugin.plugin(second)
 
@@ -106,7 +106,7 @@ describe('PluginSubscriber (abstract)', () => {
     it('should set and get pluginOptions', () => {
         const createInstance = vi.fn()
 
-        const subscriber = new (class extends PluginSubscriber<any> {
+        const subscriber = new (class extends StoreSubscriber<any> {
             protected _name: string = 'my-plugin'
             constructor() { super(createInstance) }
         })()
@@ -125,7 +125,7 @@ describe('PluginSubscriber (abstract)', () => {
             onAction: undefined,
         }
         const createInstance = vi.fn().mockReturnValue(instance)
-        const subscriber = new (class extends PluginSubscriber<any> {
+        const subscriber = new (class extends StoreSubscriber<any> {
             protected _name: string = 'my-plugin'
             constructor() { super(createInstance) }
         })()
@@ -143,7 +143,7 @@ describe('PluginSubscriber (abstract)', () => {
     it('should set and get subscriptions', () => {
         const createInstance = vi.fn()
 
-        const subscriber = new (class extends PluginSubscriber<any> {
+        const subscriber = new (class extends StoreSubscriber<any> {
             protected _name: string = 'my-plugin'
             constructor() { super(createInstance) }
         })()
@@ -161,7 +161,7 @@ describe('PluginSubscriber (abstract)', () => {
     it('should do nothing when createInstance returns undefined', () => {
         const createInstance = vi.fn().mockReturnValue(undefined)
 
-        const subscriber = new (class extends PluginSubscriber<any> {
+        const subscriber = new (class extends StoreSubscriber<any> {
             protected _name: string = 'noop'
             constructor() { super(createInstance) }
         })()
@@ -188,7 +188,7 @@ describe('PluginSubscriber (abstract)', () => {
         const createInstance = vi.fn().mockReturnValue(instance)
         const pluginCreated = vi.fn()
 
-        const subscriber = new (class extends PluginSubscriber<any> {
+        const subscriber = new (class extends StoreSubscriber<any> {
             protected _name: string = 'ext'
             constructor() {
                 super(createInstance)
@@ -217,7 +217,7 @@ describe('PluginSubscriber (abstract)', () => {
 
         const createInstance = vi.fn().mockReturnValue(instance)
 
-        const subscriber = new (class extends PluginSubscriber<any> {
+        const subscriber = new (class extends StoreSubscriber<any> {
             protected _name: string = 'no-pluginCreated'
             constructor() { super(createInstance) }
         })()

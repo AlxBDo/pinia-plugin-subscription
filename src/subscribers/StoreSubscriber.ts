@@ -1,20 +1,20 @@
-import { PluginEventsSubscriber } from "../core/Plugin"
-import Store from "./Store";
+import TraceableEventsSubscriber from "../tracing/TraceableEventsSubscriber"
+import EnhancedStore from "../enhanced-store/EnhancedStore";
 import type { PiniaPluginContext, Store as PiniaStore } from "pinia";
 import type {
     PluginExecutionOptions,
     PluginHydrationScheduler,
     PluginOptions,
-    PluginSubscriber as PluginSubscriberInterface,
+    StoreSubscriberInterface,
     PluginSubscriptions,
-    StoreClassConstructorParams,
+    EnhancedStoreOptions,
     StoreMutationSubscription,
     StoreOnActionSubscription
 } from "../types/plugin";
 import type { Tracer } from "../types/trace";
 
 
-type CreateInstance<Instance = Store> = (store: PiniaStore, options: StoreClassConstructorParams) => Instance | undefined
+type CreateInstance<Instance = EnhancedStore> = (store: PiniaStore, options: EnhancedStoreOptions) => Instance | undefined
 
 
 /**
@@ -24,7 +24,7 @@ type CreateInstance<Instance = Store> = (store: PiniaStore, options: StoreClassC
  * @param options Additional options for creating the store instance.
  * @returns The created store instance or undefined if creation fails.
  */
-export default abstract class PluginSubscriber<Instance extends Store> extends PluginEventsSubscriber implements PluginSubscriberInterface {
+export default abstract class PluginSubscriber<Instance extends EnhancedStore> extends TraceableEventsSubscriber implements StoreSubscriberInterface {
     private _createInstance: CreateInstance<Instance>
     /** Options for the plugin subscriber's execution. */
     public execution?: PluginExecutionOptions
@@ -35,7 +35,7 @@ export default abstract class PluginSubscriber<Instance extends Store> extends P
      * This callback can be used to perform any initialization or setup required for the plugin subscriber.
      */
     protected pluginCreated?: (store: PiniaStore) => void
-    private _pluginOptions?: StoreClassConstructorParams
+    private _pluginOptions?: EnhancedStoreOptions
     private _storeInstances = new WeakMap<PiniaStore, Instance>()
     /**
          * Subscription for store actions.
@@ -54,11 +54,11 @@ export default abstract class PluginSubscriber<Instance extends Store> extends P
     protected _subscriptions?: PluginSubscriptions
 
 
-    get pluginOptions(): StoreClassConstructorParams | undefined {
+    get pluginOptions(): EnhancedStoreOptions | undefined {
         return this._pluginOptions;
     }
 
-    set pluginOptions(options: StoreClassConstructorParams | undefined) {
+    set pluginOptions(options: EnhancedStoreOptions | undefined) {
         this._pluginOptions = options;
     }
 

@@ -4,18 +4,18 @@ import { traceGroups } from "../utils/traceGroups"
 
 import type { StateTree, Store, SubscriptionCallbackMutation } from "pinia"
 import type { StoreEventsGateway, TraceReporter } from "../types/core"
-import type StoreSubscriptionsRegistry from "./StoreSubscriptionsRegistry"
-import type TraceGroupHelper from "./TraceGroupHelper"
+import type StoreHooksRegistry from "./StoreHooksRegistry"
+import type TraceGroupHelper from "../tracing/TraceGroupHelper"
 
 /** Hooks the stores `$onAction` / `$subscribe` and runs the registered callbacks inside trace groups. */
-export default class StoreActionExecutor {
+export default class StoreHooksBinder {
     private _events: StoreEventsGateway
     private _groups: TraceGroupHelper
-    private _registry: StoreSubscriptionsRegistry
+    private _registry: StoreHooksRegistry
     private _reporter: TraceReporter
 
     constructor(
-        registry: StoreSubscriptionsRegistry,
+        registry: StoreHooksRegistry,
         groups: TraceGroupHelper,
         events: StoreEventsGateway,
         reporter: TraceReporter
