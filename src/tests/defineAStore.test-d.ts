@@ -3,7 +3,8 @@ import { computed, ref } from 'vue'
 
 import type { StoreDefinition } from 'pinia'
 import type { DefineAStoreDefinition } from '../types/store'
-import { defineAStore, defineAStoreCtx, getEnhancedStore, setEnhancedStore } from '../utils/store'
+import { defineAStore, defineAStoreCtx } from '../enhanced-store/define-a-store'
+import { getEnhancedStore, setEnhancedStore } from '../enhanced-store/setup-context'
 
 interface CounterState {
     count: number

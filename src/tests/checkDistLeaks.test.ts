@@ -25,7 +25,7 @@ describe('toPackageName', () => {
 })
 
 describe('isRelativeSpecifier', () => {
-    it.each(['./Store', '../types/index.js', '/abs/path'])('detects %s as relative', (specifier) => {
+    it.each(['./EnhancedStore', '../types/index.js', '/abs/path'])('detects %s as relative', (specifier) => {
         expect(isRelativeSpecifier(specifier)).toBe(true)
     })
 

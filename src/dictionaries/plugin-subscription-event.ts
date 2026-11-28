@@ -29,7 +29,7 @@ export const PLUGIN = {
     }
 }
 
-export const PLUGIN_PREFIX = 'PPS'
+export const ORCHESTRATOR_PREFIX = 'PPS'
 
 export const STORE = {
     ACTION_AFTER,

@@ -23,7 +23,8 @@ vi.mock('pinia', async () => {
     }
 })
 
-import { defineAStore, getDefineAStoreSetupContext } from '../utils/store'
+import { defineAStore } from '../enhanced-store/define-a-store'
+import { getDefineAStoreSetupContext } from '../enhanced-store/setup-context'
 
 interface ScenarioMetrics {
     durationMs: number

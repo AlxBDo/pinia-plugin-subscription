@@ -1,4 +1,4 @@
-import type { PluginSubscriptionOptions } from "../types/plugin"
+import type { PluginOrchestratorOptions } from "../types/plugin"
 import type { TraceReporter } from "../types/core"
 import type { TraceEvent, TracePayload } from "../types/trace"
 
@@ -6,11 +6,11 @@ export const defaultDeferredTraceGroupTimeout = 2500
 
 /** Opens/closes trace groups and runs callbacks while tracing their failures. */
 export default class TraceGroupHelper {
-    private _options: PluginSubscriptionOptions | undefined
+    private _options: PluginOrchestratorOptions | undefined
     private _reporter: TraceReporter
     private _seq = 0
 
-    constructor(options: PluginSubscriptionOptions | undefined, reporter: TraceReporter) {
+    constructor(options: PluginOrchestratorOptions | undefined, reporter: TraceReporter) {
         this._options = options
         this._reporter = reporter
     }

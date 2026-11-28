@@ -1,19 +1,19 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import type { PiniaPluginContext, Store } from 'pinia'
-import type { PluginSubscriber } from '../types/plugin'
-import PluginSubscription from '../core/PluginSubscription'
+import type { StoreSubscriberInterface } from '../types/plugin'
+import PluginOrchestrator from '../orchestration/PluginOrchestrator'
 
 describe('StoreOptionsExtensions', () => {
-    let pluginSub: PluginSubscription
+    let pluginSub: PluginOrchestrator
 
     beforeEach(() => {
-        pluginSub = new PluginSubscription([])
+        pluginSub = new PluginOrchestrator([])
     })
 
     it('delivers store-declared extension keys to subscribers, merged with subscriptionOptions', () => {
         const subscriptionInvoke = vi.fn()
 
-        const subscriber: PluginSubscriber = {
+        const subscriber: StoreSubscriberInterface = {
             name: 'ext-subscriber',
             invoke: vi.fn().mockReturnValue(true),
             subscriptions: {
@@ -60,7 +60,7 @@ describe('StoreOptionsExtensions', () => {
     it('delivers an empty storeOptions object when the store declares no options', () => {
         const subscriptionInvoke = vi.fn()
 
-        const subscriber: PluginSubscriber = {
+        const subscriber: StoreSubscriberInterface = {
             name: 'ext-subscriber-empty',
             invoke: vi.fn().mockReturnValue(true),
             subscriptions: {

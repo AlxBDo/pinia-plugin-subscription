@@ -1,7 +1,7 @@
-import PluginSubscription from "../core/PluginSubscription"
+import PluginOrchestrator from "../orchestration/PluginOrchestrator"
 
 import type { PiniaPlugin } from "pinia"
-import type { PluginSubscriber, PluginSubscriptionOptions } from "../types/plugin"
+import type { StoreSubscriberInterface, PluginOrchestratorOptions } from "../types/plugin"
 import type { StoreOptions } from "../types/store"
 
 /**
@@ -12,10 +12,10 @@ import type { StoreOptions } from "../types/store"
  * @returns A Pinia plugin that handles the provided subscribers and options.
  */
 export function createPlugin(
-    subscribers: PluginSubscriber[],
-    options?: PluginSubscriptionOptions
+    subscribers: StoreSubscriberInterface[],
+    options?: PluginOrchestratorOptions
 ): PiniaPlugin {
-    const pluginSubscription = new PluginSubscription(subscribers, options)
+    const pluginSubscription = new PluginOrchestrator(subscribers, options)
 
     return pluginSubscription.plugin.bind(pluginSubscription)
 }

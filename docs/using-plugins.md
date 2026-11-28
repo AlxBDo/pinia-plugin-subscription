@@ -66,9 +66,9 @@ requires no generics:
 
 ```ts
 import { createPlugin } from 'pinia-plugin-subscription'
-import type { PluginSubscriberInterface } from 'pinia-plugin-subscription/types'
+import type { StoreSubscriberInterface } from 'pinia-plugin-subscription/types'
 
-const subscribers: PluginSubscriberInterface[] = [myStoreSubscriber]
+const subscribers: StoreSubscriberInterface[] = [myStoreSubscriber]
 
 pinia.use(createPlugin(subscribers))
 ```
@@ -382,7 +382,7 @@ to the console by the package.
 traceGroupsRegistry.addListener({
   filter: [
     { target: 'scope', value: 'cart' },
-    { target: 'namespace', comparator: 'startsWith', value: 'pluginsubscription:subscription:' }
+    { target: 'namespace', comparator: 'startsWith', value: 'pluginorchestrator:subscription:' }
   ],
   handler: event => myLogger.debug(event)
 }, { filterMode: 'every' })
@@ -443,7 +443,7 @@ pinia.use(createPlugin([persistedStateSubscriber], {
 ```
 
 `createPlugin(subscribers, options?)` accepts
-`PluginSubscriptionOptions`:
+`PluginOrchestratorOptions`:
 
 | Option | Type | Description |
 | --- | --- | --- |

@@ -1,7 +1,7 @@
 import {
     getActionStoreKey,
     hasDeniedFirstChar,
-    Store,
+    EnhancedStore,
     STORE_EVENTS,
     traceGroups
 } from 'pinia-plugin-subscription/helpers'
@@ -20,7 +20,7 @@ import type { RollbackActionParams } from '../types/store'
  * This class provides methods to add rollback actions to stores,
  * create rollback snapshots, and manage the state snapshots internally.
  */
-export default class StateSnapshots extends Store {
+export default class StateSnapshots extends EnhancedStore {
     private _isInitialized: boolean = false
     protected override _name = 'StateSnapshots'
     protected static _requiredKeys: string[] = ['overrideReset', 'rollbackAfterFailure']

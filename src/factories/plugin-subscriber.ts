@@ -1,4 +1,4 @@
-import type { PluginSubscriber, PluginSubscriberInvoke } from "../types/plugin";
+import type { StoreSubscriberInterface, StoreSubscriberInvoke } from "../types/plugin";
 
 
 /**
@@ -18,9 +18,9 @@ import type { PluginSubscriber, PluginSubscriberInvoke } from "../types/plugin";
  */
 export function createPluginSubscriber(
     name: string,
-    invoke: PluginSubscriberInvoke,
-    optionalProps?: Omit<PluginSubscriber, "name" | "invoke">
-): PluginSubscriber {
+    invoke: StoreSubscriberInvoke,
+    optionalProps?: Omit<StoreSubscriberInterface, "name" | "invoke">
+): StoreSubscriberInterface {
     return {
         name,
         invoke,

@@ -1,4 +1,4 @@
-import { PluginSubscriber } from 'pinia-plugin-subscription/helpers'
+import { StoreSubscriber } from 'pinia-plugin-subscription/helpers'
 import { PLUGIN_NAME } from '../utils/constants'
 import StateSnapshots from '../core/StateSnapshots'
 
@@ -8,7 +8,7 @@ import type { StateRestoredStoreOptions, RollbackActionParams, ResetStoreCallbac
 
 
 
-export class StateSnapshotsSubscriberClass extends PluginSubscriber<StateSnapshots> {
+export class StateSnapshotsSubscriberClass extends StoreSubscriber<StateSnapshots> {
     protected _name: string = PLUGIN_NAME
     public overrideReset: boolean = false
     public rollbackAfterFailure: boolean = false

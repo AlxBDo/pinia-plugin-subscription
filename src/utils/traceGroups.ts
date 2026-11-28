@@ -1,5 +1,5 @@
 /**
- * Glossary of the `groupId` values emitted by `PluginSubscription`.
+ * Glossary of the `groupId` values emitted by `PluginOrchestrator`.
  * A group id is a `/` separated path: its prefixes are the parent groups (lifecycles), so
  * `after` and `onError` are sub-groups of their `onAction` call.
  * Listeners can subscribe to these ids and custom traces can join the same group.

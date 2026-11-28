@@ -1,4 +1,4 @@
-import { PluginSubscriber } from 'pinia-plugin-subscription/helpers'
+import { StoreSubscriber } from 'pinia-plugin-subscription/helpers'
 import VisitorEnvironmentStore from '../core/VisitorEnvironmentStore'
 
 import type { PiniaPluginContext } from 'pinia'
@@ -7,7 +7,7 @@ import type { VisitorBrowserData, VisitorServerData } from '../types/plugin'
 const createVisitorStore = VisitorEnvironmentStore.customizeStore.bind(VisitorEnvironmentStore)
 
 // Runs on the server only: the plugin skips it in the browser.
-class ServerVisitorSubscriber extends PluginSubscriber<VisitorEnvironmentStore> {
+class ServerVisitorSubscriber extends StoreSubscriber<VisitorEnvironmentStore> {
     protected _name: string = 'demo-plugin-server-visitor'
     private _loadData: () => Promise<VisitorServerData>
     private _rejectReady!: (error: unknown) => void
@@ -37,7 +37,7 @@ class ServerVisitorSubscriber extends PluginSubscriber<VisitorEnvironmentStore> 
 }
 
 // Runs in the browser only, once the page is hydrated: the plugin skips it on the server.
-class BrowserVisitorSubscriber extends PluginSubscriber<VisitorEnvironmentStore> {
+class BrowserVisitorSubscriber extends StoreSubscriber<VisitorEnvironmentStore> {
     protected _name: string = 'demo-plugin-browser-visitor'
     private _readBrowserData: () => VisitorBrowserData
 

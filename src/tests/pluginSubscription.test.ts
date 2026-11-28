@@ -1,15 +1,15 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import type { PiniaPluginContext, Store } from 'pinia'
-import type { PluginSubscriber, PluginSubscriptionOptions } from '../types/plugin'
-import PluginSubscription from '../core/PluginSubscription'
+import type { StoreSubscriberInterface, PluginOrchestratorOptions } from '../types/plugin'
+import PluginOrchestrator from '../orchestration/PluginOrchestrator'
 import { createTestTracerRegistry } from './support/testTracer'
 import type { TraceEvent } from '../types/trace'
 import { getStoreInstanceScopedKey } from '../utils/store'
 import { STORE } from '../dictionaries/plugin-subscription-event'
-import StoreBase from '../core/Store'
+import StoreBase from '../enhanced-store/EnhancedStore'
 
 import type { Event } from '../types/events'
-import type { PluginOptions, StoreClassConstructorParams } from '../types/plugin'
+import type { PluginOptions, EnhancedStoreOptions } from '../types/plugin'
 
 function createContext(store: Store, options: Partial<PiniaPluginContext['options']> = {}): PiniaPluginContext {
     return {
@@ -26,7 +26,7 @@ function registerStoreEventSubscriptions(
     class TestEventStore extends StoreBase {
         protected static override _requiredKeysValidation: false = false
 
-        constructor(piniaStore: Store, options: StoreClassConstructorParams) {
+        constructor(piniaStore: Store, options: EnhancedStoreOptions) {
             super(piniaStore, options)
             subscriptions.forEach(([eventName, consumer]) => this.addEventSubscription(eventName, consumer))
         }
@@ -45,10 +45,10 @@ const tracerHandler = {
 }
 
 function getPluginSubscription(
-    subscribers: PluginSubscriber[],
-    options?: PluginSubscriptionOptions
+    subscribers: StoreSubscriberInterface[],
+    options?: PluginOrchestratorOptions
 ) {
-    return new PluginSubscription(subscribers, {
+    return new PluginOrchestrator(subscribers, {
         ...(options ?? {}),
         tracerHandler,
     })
@@ -56,8 +56,8 @@ function getPluginSubscription(
 
 
 
-describe('PluginSubscription', () => {
-    let pluginSub: PluginSubscription
+describe('PluginOrchestrator', () => {
+    let pluginSub: PluginOrchestrator
     const errorHandler = vi.fn()
 
     beforeEach(() => {
@@ -73,7 +73,7 @@ describe('PluginSubscription', () => {
 
     it('invokes subscribers in ascending execution order with a default order of 9', () => {
         const invoked: string[] = []
-        const subscribers: PluginSubscriber[] = [
+        const subscribers: StoreSubscriberInterface[] = [
             { name: 'default-first', invoke: () => { invoked.push('default-first'); return true } },
             { name: 'default-second', invoke: () => { invoked.push('default-second'); return true } },
             { name: 'late', execution: { order: 20 }, invoke: () => { invoked.push('late'); return true } },
@@ -108,7 +108,7 @@ describe('PluginSubscription', () => {
                 $dispose: vi.fn(),
                 $onAction: vi.fn((handler: (params: any) => void) => { fireAction = handler })
             } as unknown as Store
-            const sub = new PluginSubscription([{
+            const sub = new PluginOrchestrator([{
                 name: 'subscriber',
                 invoke: vi.fn().mockReturnValue(true),
                 storeOnActionSubscription: () => ({ store, callback })
@@ -191,7 +191,7 @@ describe('PluginSubscription', () => {
             expect(events).toHaveLength(0)
         })
 
-        it('does not trace resets owned outside PluginSubscription', () => {
+        it('does not trace resets owned outside PluginOrchestrator', () => {
             const events: TraceEvent[] = []
             addListener({ filter: () => true, handler: (event) => { events.push(event) } })
             const store = createTracedStore()
@@ -224,7 +224,7 @@ describe('PluginSubscription', () => {
 
         it('does not resolve group payloads when the tracer handler has no listeners', () => {
             const payload = vi.fn(() => ({ heavy: true }))
-            const subscription = new PluginSubscription([], {
+            const subscription = new PluginOrchestrator([], {
                 tracerHandler: {
                     closeGroup: vi.fn(),
                     createTracer,
@@ -242,7 +242,7 @@ describe('PluginSubscription', () => {
 
     describe('subscribers setter', () => {
         it('should set subscribers array', () => {
-            const mockSubscriber: PluginSubscriber = {
+            const mockSubscriber: StoreSubscriberInterface = {
                 name: 'mock',
                 invoke: vi.fn(),
                 subscriptions: undefined,
@@ -255,8 +255,8 @@ describe('PluginSubscription', () => {
         })
 
         it('should replace existing subscribers with new ones', () => {
-            const subscriber1: PluginSubscriber = { name: 'a', invoke: vi.fn(), subscriptions: undefined }
-            const subscriber2: PluginSubscriber = { name: 'b', invoke: vi.fn(), subscriptions: undefined }
+            const subscriber1: StoreSubscriberInterface = { name: 'a', invoke: vi.fn(), subscriptions: undefined }
+            const subscriber2: StoreSubscriberInterface = { name: 'b', invoke: vi.fn(), subscriptions: undefined }
 
             pluginSub.subscribers = [subscriber1]
             pluginSub.subscribers = [subscriber2]
@@ -422,7 +422,7 @@ describe('PluginSubscription', () => {
         })
 
         it('should allow a new store instance with the same $id after dispose', () => {
-            const subscriber: PluginSubscriber = {
+            const subscriber: StoreSubscriberInterface = {
                 name: 'recreated-store',
                 invoke: vi.fn().mockReturnValue(true),
                 subscriptions: undefined,
@@ -455,7 +455,7 @@ describe('PluginSubscription', () => {
         })
 
         it('should ignore hydrate and afterHydration errors without breaking store registration', async () => {
-            const subscriber: PluginSubscriber = {
+            const subscriber: StoreSubscriberInterface = {
                 name: 'hydration-errors',
                 invoke: vi.fn().mockReturnValue(true),
                 hydrate: vi.fn(() => {
@@ -498,8 +498,8 @@ describe('PluginSubscription', () => {
         })
 
         it('should invoke all subscribers with the correct context', () => {
-            const subscriber1: PluginSubscriber = { name: 'a', invoke: vi.fn().mockReturnValue(true), subscriptions: undefined }
-            const subscriber2: PluginSubscriber = { name: 'b', invoke: vi.fn().mockReturnValue(true), subscriptions: undefined }
+            const subscriber1: StoreSubscriberInterface = { name: 'a', invoke: vi.fn().mockReturnValue(true), subscriptions: undefined }
+            const subscriber2: StoreSubscriberInterface = { name: 'b', invoke: vi.fn().mockReturnValue(true), subscriptions: undefined }
 
             pluginSub = getPluginSubscription([subscriber1, subscriber2])
 
@@ -529,7 +529,7 @@ describe('PluginSubscription', () => {
         })
 
         it('should skip client-only subscribers while running on the server', () => {
-            const subscriber: PluginSubscriber = {
+            const subscriber: StoreSubscriberInterface = {
                 name: 'client-only',
                 invoke: vi.fn().mockReturnValue(true),
                 subscriptions: undefined,
@@ -557,7 +557,7 @@ describe('PluginSubscription', () => {
         })
 
         it('should defer subscriber execution until the hydration scheduler runs on the client', () => {
-            const subscriber: PluginSubscriber = {
+            const subscriber: StoreSubscriberInterface = {
                 name: 'deferred',
                 invoke: vi.fn().mockReturnValue(true),
                 subscriptions: undefined,
@@ -604,13 +604,13 @@ describe('PluginSubscription', () => {
             const startGroup = vi.fn(() => order.push('start'))
             const closeGroup = vi.fn(() => order.push('close'))
             const scheduled: Array<() => void> = []
-            const subscriber: PluginSubscriber = {
+            const subscriber: StoreSubscriberInterface = {
                 name: 'deferred',
                 invoke: vi.fn(() => { order.push('invoke'); return true }),
                 subscriptions: undefined,
             }
 
-            pluginSub = new PluginSubscription([subscriber], {
+            pluginSub = new PluginOrchestrator([subscriber], {
                 runtimeEnvironment: 'client',
                 hydrationScheduler: (callback) => { scheduled.push(callback) },
                 subscriberExecution: { deferred: { hydration: 'defer' } },
@@ -635,7 +635,7 @@ describe('PluginSubscription', () => {
             const order: string[] = []
             const scheduled: Array<() => void> = []
             let release!: () => void
-            const subscriber: PluginSubscriber = {
+            const subscriber: StoreSubscriberInterface = {
                 name: 'deferred-async',
                 invoke: vi.fn(() => true),
                 hydrate: () => new Promise<void>(resolve => {
@@ -644,7 +644,7 @@ describe('PluginSubscription', () => {
                 subscriptions: undefined,
             }
 
-            pluginSub = new PluginSubscription([subscriber], {
+            pluginSub = new PluginOrchestrator([subscriber], {
                 runtimeEnvironment: 'client',
                 hydrationScheduler: (callback) => { scheduled.push(callback) },
                 subscriberExecution: { 'deferred-async': { hydration: 'defer' } },
@@ -677,7 +677,7 @@ describe('PluginSubscription', () => {
             try {
                 const order: string[] = []
                 const scheduled: Array<() => void> = []
-                const subscriber: PluginSubscriber = {
+                const subscriber: StoreSubscriberInterface = {
                     name: 'stuck',
                     invoke: vi.fn(() => true),
                     hydrate: () => new Promise<void>(() => { }),
@@ -687,7 +687,7 @@ describe('PluginSubscription', () => {
                 const errorSpy = vi.spyOn(tracer, 'error').mockImplementation(() => { })
                 const customTracer = vi.fn(() => tracer) as unknown as typeof createTracer
 
-                const sub = new PluginSubscription([subscriber], {
+                const sub = new PluginOrchestrator([subscriber], {
                     runtimeEnvironment: 'client',
                     deferredTraceGroupTimeout: 100,
                     hydrationScheduler: (callback) => { scheduled.push(callback) },
@@ -729,7 +729,7 @@ describe('PluginSubscription', () => {
             const scheduled: Array<() => void> = []
             const actionCallbacks = new Map<Store, (params: any) => void>()
             const received: Array<{ store: Store, name: string, result?: unknown, error?: unknown }> = []
-            const subscriber: PluginSubscriber = {
+            const subscriber: StoreSubscriberInterface = {
                 name: 'actions',
                 execution: { hydration: 'defer' },
                 invoke: vi.fn().mockReturnValue(true),
@@ -742,7 +742,7 @@ describe('PluginSubscription', () => {
                     }
                 })
             }
-            const actionListener: PluginSubscriber = {
+            const actionListener: StoreSubscriberInterface = {
                 name: 'action-listener',
                 invoke: vi.fn().mockReturnValue(true),
                 storeOnActionSubscription: ({ store }) => ({ store, callback: () => { } })
@@ -843,7 +843,7 @@ describe('PluginSubscription', () => {
 
         it('should ignore a deferred subscriber queued before its store is disposed and recreated', () => {
             const scheduled: Array<() => void> = []
-            const subscriber: PluginSubscriber = {
+            const subscriber: StoreSubscriberInterface = {
                 name: 'deferred',
                 invoke: vi.fn().mockReturnValue(true)
             }
@@ -872,7 +872,7 @@ describe('PluginSubscription', () => {
         })
 
         it('should handle errors gracefully', () => {
-            const errorSubscriber: PluginSubscriber = {
+            const errorSubscriber: StoreSubscriberInterface = {
                 name: 'err',
                 invoke: vi.fn(() => {
                     throw new Error('Test error')
@@ -1093,7 +1093,7 @@ describe('PluginSubscription', () => {
 
         it('should defer nested subscription delivery until hydration scheduler runs on the client', () => {
             const nestedInvoke = vi.fn()
-            const subscriber: PluginSubscriber = {
+            const subscriber: StoreSubscriberInterface = {
                 name: 'root',
                 invoke: vi.fn().mockReturnValue(true),
                 subscriptions: {
@@ -1137,7 +1137,7 @@ describe('PluginSubscription', () => {
 
         it('should call afterHydration only after hydrate resolves', async () => {
             const order: string[] = []
-            const subscriber: PluginSubscriber = {
+            const subscriber: StoreSubscriberInterface = {
                 name: 'async-hydration',
                 invoke: vi.fn().mockReturnValue(true),
                 hydrate: vi.fn().mockImplementation(async () => {
@@ -1167,7 +1167,7 @@ describe('PluginSubscription', () => {
         })
 
         it('should clear delivered tracking when a store is disposed', () => {
-            const subscriber: PluginSubscriber = {
+            const subscriber: StoreSubscriberInterface = {
                 name: 'dispose-tracker',
                 invoke: vi.fn().mockReturnValue(true),
                 subscriptions: undefined,
@@ -1190,7 +1190,7 @@ describe('PluginSubscription', () => {
 
             mockStore.$dispose = vi.fn(() => {
                 ; (pluginSub as any)._registry.clearStore(mockStore)
-                ; (pluginSub as any)._deliverer.clearStore(mockStore)
+                    ; (pluginSub as any)._deliverer.clearStore(mockStore)
             })
             mockStore.$dispose()
 
@@ -1221,12 +1221,12 @@ describe('PluginSubscription', () => {
     describe('integration tests', () => {
         it('should handle complete plugin lifecycle', () => {
             const reset = vi.fn()
-            const subscriber1: PluginSubscriber = {
+            const subscriber1: StoreSubscriberInterface = {
                 name: 'a',
                 invoke: vi.fn().mockReturnValue(true),
                 subscriptions: undefined,
             }
-            const subscriber2: PluginSubscriber = {
+            const subscriber2: StoreSubscriberInterface = {
                 name: 'b',
                 invoke: vi.fn().mockReturnValue(true),
                 subscriptions: undefined,
@@ -1256,7 +1256,7 @@ describe('PluginSubscription', () => {
         })
 
         it('should handle multiple stores with different states', () => {
-            const subscriber: PluginSubscriber = {
+            const subscriber: StoreSubscriberInterface = {
                 name: 'multi',
                 invoke: vi.fn().mockReturnValue(true),
                 subscriptions: undefined,
@@ -1307,7 +1307,7 @@ describe('PluginSubscription', () => {
     describe('subscriptionDelivery coverage', () => {
         it('should skip nested subscriptions restricted to another environment', () => {
             const nestedInvoke = vi.fn()
-            const subscriber: PluginSubscriber = {
+            const subscriber: StoreSubscriberInterface = {
                 name: 'root',
                 invoke: vi.fn().mockReturnValue(true),
                 subscriptions: {
@@ -1338,7 +1338,7 @@ describe('PluginSubscription', () => {
 
         it('should deliver a nested subscription only once for the same store', () => {
             const nestedInvoke = vi.fn()
-            const subscriber: PluginSubscriber = {
+            const subscriber: StoreSubscriberInterface = {
                 name: 'root',
                 invoke: vi.fn().mockReturnValue(true),
                 subscriptions: {
@@ -1369,7 +1369,7 @@ describe('PluginSubscription', () => {
         })
 
         it('should catch nested subscription errors without breaking delivery', () => {
-            const subscriber: PluginSubscriber = {
+            const subscriber: StoreSubscriberInterface = {
                 name: 'root',
                 invoke: vi.fn().mockReturnValue(true),
                 subscriptions: {
@@ -1398,7 +1398,7 @@ describe('PluginSubscription', () => {
         it('should invoke a nested subscription for each store when stores is a single-item array', () => {
             const nestedInvoke = vi.fn()
             const extraStore = { $id: 'extra', storeOptions: { scoped: true } } as unknown as Store
-            const subscriber: PluginSubscriber = {
+            const subscriber: StoreSubscriberInterface = {
                 name: 'root',
                 invoke: vi.fn().mockReturnValue(true),
                 subscriptions: {
@@ -1428,7 +1428,7 @@ describe('PluginSubscription', () => {
             const nestedInvoke = vi.fn()
             const scheduledCallbacks: Array<() => void> = []
             const subscriberScheduler = vi.fn((callback: () => void) => { scheduledCallbacks.push(callback) })
-            const subscriber: PluginSubscriber = {
+            const subscriber: StoreSubscriberInterface = {
                 name: 'root',
                 invoke: vi.fn().mockReturnValue(true),
                 subscriptions: {
@@ -1480,7 +1480,7 @@ describe('PluginSubscription', () => {
                 })
             } as unknown as Store
             const received: string[] = []
-            const subscribers: PluginSubscriber[] = ['first', 'second'].map(name => ({
+            const subscribers: StoreSubscriberInterface[] = ['first', 'second'].map(name => ({
                 name,
                 invoke: () => { order.push(`invoke:${name}`); return true },
                 storeOnActionSubscription: () => {
@@ -1508,7 +1508,7 @@ describe('PluginSubscription', () => {
                 $onAction: vi.fn((callback: (params: any) => void) => { onActionCallback = callback })
             } as unknown as Store
             const callback = vi.fn()
-            const subscriber: PluginSubscriber = {
+            const subscriber: StoreSubscriberInterface = {
                 name: 'deferred-action',
                 execution: { hydration: 'defer' },
                 invoke: () => true,
@@ -1537,13 +1537,13 @@ describe('PluginSubscription', () => {
                 $patch: vi.fn(),
                 $onAction: vi.fn(() => { order.push('install') })
             } as unknown as Store
-            const deferred: PluginSubscriber = {
+            const deferred: StoreSubscriberInterface = {
                 name: 'deferred',
                 execution: { hydration: 'defer', order: 0 },
                 invoke: () => { order.push('deferred'); return true },
                 storeOnActionSubscription: () => ({ store, callback: () => { } })
             }
-            const immediate: PluginSubscriber = {
+            const immediate: StoreSubscriberInterface = {
                 name: 'immediate',
                 invoke: () => { order.push('immediate'); return true },
                 storeOnActionSubscription: () => ({ store, callback: () => { } })
@@ -1570,7 +1570,7 @@ describe('PluginSubscription', () => {
             const events: unknown[] = []
             const afterCallback = vi.fn()
             const errorCallback = vi.fn()
-            const eventSubscriber: PluginSubscriber = {
+            const eventSubscriber: StoreSubscriberInterface = {
                 name: 'events',
                 invoke({ store }, options) {
                     if (!options) throw new Error('Missing plugin options')
@@ -1589,7 +1589,7 @@ describe('PluginSubscription', () => {
                     return true
                 }
             }
-            const actionSubscriber: PluginSubscriber = {
+            const actionSubscriber: StoreSubscriberInterface = {
                 name: 'action',
                 invoke: () => true,
                 storeOnActionSubscription: () => ({
@@ -1683,7 +1683,7 @@ describe('PluginSubscription', () => {
                 $onAction: vi.fn((cb: (params: any) => void) => { onActionCallback = cb })
             } as unknown as Store
             const traceError = vi.spyOn(pluginSub as any, 'traceError').mockImplementation(() => { })
-            const subscriber: PluginSubscriber = {
+            const subscriber: StoreSubscriberInterface = {
                 name: 'async-action',
                 invoke: vi.fn().mockReturnValue(true),
                 subscriptions: undefined,
@@ -1710,7 +1710,7 @@ describe('PluginSubscription', () => {
         })
 
         it('should skip $onAction wiring when there are no subscriptions', () => {
-            const subscriber: PluginSubscriber = {
+            const subscriber: StoreSubscriberInterface = {
                 name: 'no-action-subs',
                 invoke: vi.fn().mockReturnValue(true),
                 subscriptions: undefined,
@@ -1735,7 +1735,7 @@ describe('PluginSubscription', () => {
 
         it('should log hydrate promise rejections without breaking registration', async () => {
             const afterHydration = vi.fn()
-            const subscriber: PluginSubscriber = {
+            const subscriber: StoreSubscriberInterface = {
                 name: 'async-hydrate-failure',
                 invoke: vi.fn().mockReturnValue(true),
                 hydrate: vi.fn(() => Promise.reject(new Error('async hydrate failure'))),
@@ -1760,7 +1760,7 @@ describe('PluginSubscription', () => {
         })
 
         it('should log afterHydration promise rejections without breaking registration', async () => {
-            const subscriber: PluginSubscriber = {
+            const subscriber: StoreSubscriberInterface = {
                 name: 'async-after-hydration-failure',
                 invoke: vi.fn().mockReturnValue(true),
                 afterHydration: vi.fn(() => Promise.reject(new Error('async afterHydration failure'))),
@@ -1785,7 +1785,7 @@ describe('PluginSubscription', () => {
 
     describe('registerStoreCleanup coverage', () => {
         it('should not wrap $dispose twice when plugin is called again for the same store', () => {
-            const subscriber: PluginSubscriber = {
+            const subscriber: StoreSubscriberInterface = {
                 name: 'rewire',
                 invoke: vi.fn().mockReturnValue(true),
                 subscriptions: undefined,
@@ -1814,7 +1814,7 @@ describe('PluginSubscription', () => {
         })
 
         it('should leave stores without $dispose untouched', () => {
-            const subscriber: PluginSubscriber = {
+            const subscriber: StoreSubscriberInterface = {
                 name: 'no-dispose',
                 invoke: vi.fn().mockReturnValue(true),
                 subscriptions: undefined,

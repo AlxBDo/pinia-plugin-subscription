@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import StoreEvent from '../events/store-event'
+import StoreEvent from '../events/StoreEvent'
 import { createEventsRegistry } from '../factories/events-registry'
 
 describe('event delivery', () => {

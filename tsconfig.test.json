@@ -8,7 +8,7 @@
         "baseUrl": ".",
         "paths": {
             "pinia-plugin-subscription/types": ["src/types/index.ts"],
-            "pinia-plugin-subscription/helpers": ["src/helpers/index.ts"],
+            "pinia-plugin-subscription/helpers": ["src/lib/helpers.ts"],
             "pinia-plugin-subscription": ["src/lib/main.ts"]
         }
     },

@@ -1,7 +1,6 @@
 import type { EventRegistry } from "./events"
 import type { PiniaPluginContext, StateTree, Store, SubscriptionCallbackMutation } from "pinia"
 import type { StoreOptions } from "./store"
-import type { PluginSubscriberInterface } from "."
 import type { Tracer, TracerHandler } from "./trace"
 
 
@@ -45,7 +44,7 @@ export interface PluginStoreOptions {
     storeOptions?: StoreOptions
 }
 
-export interface PluginSubscriptionOptions {
+export interface PluginOrchestratorOptions {
     /**
      * Tracer handler for the plugin subscriber.
      * Provided by a tracing package such as `pinia-plugin-subscription-devtools`; tracing is inactive without it.
@@ -93,7 +92,7 @@ export interface PluginSubscriptionOptions {
     subscriberExecution?: Record<string, PluginExecutionOptions>
 }
 
-export interface PluginSubscriber {
+export interface StoreSubscriberInterface {
     /**
      * Execution options for the plugin subscriber.
      * This determines how and when the plugin subscriber should be executed.
@@ -116,7 +115,7 @@ export interface PluginSubscriber {
      * Function to invoke the plugin subscriber.
      * Returns a boolean indicating whether the invocation was successful.
      */
-    invoke: PluginSubscriberInvoke
+    invoke: StoreSubscriberInvoke
 
     /**
      * Name of the plugin subscriber.
@@ -126,7 +125,7 @@ export interface PluginSubscriber {
     /**
      * Options the plugin subscriber was created with (used for tracing).
      */
-    pluginOptions?: StoreClassConstructorParams
+    pluginOptions?: EnhancedStoreOptions
 
     /**
      * Subscription for store actions.
@@ -159,7 +158,7 @@ export interface PluginSubscriber {
     afterHydration?: (context: PiniaPluginContext) => void | Promise<void>
 }
 
-export type PluginSubscriberInvoke = (context: PiniaPluginContext, pluginOptions?: PluginOptions) => boolean
+export type StoreSubscriberInvoke = (context: PiniaPluginContext, pluginOptions?: PluginOptions) => boolean
 
 /**
  * Return type for native Pinia subscriptions.
@@ -179,7 +178,7 @@ export interface NativePiniaSubscriptionReturn<Callback> {
     callback: Callback
 }
 
-export type StoreClassConstructorParams = Omit<PluginSubscriptionOptions, 'createTracer'>
+export type EnhancedStoreOptions = Omit<PluginOrchestratorOptions, 'createTracer'>
     & Omit<Partial<PluginOptions>, 'createTracer'>
     & {
         createTracer?: () => Tracer
@@ -216,13 +215,13 @@ export interface StoreOnActionCallbackParameters {
 }
 
 
-export interface PluginSubscription {
+export interface PluginOrchestrator {
     stores?: Store[]
-    subscription: PluginSubscriberInterface
+    subscription: StoreSubscriberInterface
     subscriptionOptions?: StoreOptions
 }
 
-export type PluginSubscriptions = Record<string, PluginSubscription>
+export type PluginSubscriptions = Record<string, PluginOrchestrator>
 
 export type NativePiniaSubscription<Callback> = () => NativePiniaSubscriptionReturn<Callback>
 

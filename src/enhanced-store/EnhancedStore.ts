@@ -1,14 +1,14 @@
 import { isRef, ref, toRef } from "vue"
-import { PluginStoreEventSubscriber } from "../core/Plugin"
-import EventsSubscription from "../events/events-subscription"
-import { getDefineAStoreSetupContext, hasDeniedFirstChar, setEnhancedStore } from "../utils/store"
+import TraceableStoreEventsSubscriber from "../tracing/TraceableStoreEventsSubscriber"
+import { getDefineAStoreSetupContext, setEnhancedStore } from "../enhanced-store/setup-context"
+import { hasDeniedFirstChar } from "../utils/store"
 import { isEmpty } from "../utils/validation"
 
 import type { Store as PiniaStore, StateTree } from "pinia"
-import type { AnyObject, PluginSubscriberInterface } from "../types"
+import type { AnyObject, StoreSubscriberInterface } from "../types"
 import type {
     PluginSubscriptions,
-    StoreClassConstructorParams,
+    EnhancedStoreOptions,
     StoreMutationSubscription,
     StoreMutationSubscriptionCallback,
     StoreMutationSubscriptionReturn,
@@ -27,7 +27,7 @@ import type { Tracer } from "../types/trace"
  * This class is intended to be extended by specific store implementations
  * that require enhanced capabilities such as structured tracing and plugin subscriptions.
  */
-export default class Store extends PluginStoreEventSubscriber {
+export default class Store extends TraceableStoreEventsSubscriber {
     protected _name: string = 'Store'
     private _createTracer?: () => Tracer
     private _onAction?: StoreOnActionSubscriptionCallback
@@ -98,9 +98,9 @@ export default class Store extends PluginStoreEventSubscriber {
      * This constructor is typically called by the `customizeStore` static method
      * to create an instance of the store with the provided Pinia store and options.
      * @see PluginStoreOptions
-     * @see PluginSubscriptionOptions
+     * @see PluginOrchestratorOptions
      */
-    constructor(store: PiniaStore, options: StoreClassConstructorParams) {
+    constructor(store: PiniaStore, options: EnhancedStoreOptions) {
         super({ prefixLabelWithName: true })
         this._options = options.storeOptions as StoreOptions
         this._store = store
@@ -141,7 +141,7 @@ export default class Store extends PluginStoreEventSubscriber {
      */
     addSubscription(
         pluginName: string,
-        subscription: PluginSubscriberInterface,
+        subscription: StoreSubscriberInterface,
         options?: { subscriptionOptions?: StoreOptions, stores?: PiniaStore[] }
     ): void {
         this._subscriptions[pluginName] = { subscription, ...(options ?? {}) }
@@ -164,7 +164,7 @@ export default class Store extends PluginStoreEventSubscriber {
      */
     static customizeStore<Instance extends Store>(
         store: PiniaStore,
-        options: StoreClassConstructorParams
+        options: EnhancedStoreOptions
     ): Instance | undefined {
         if (options.storeOptions && this.hasRequiredKeys(options.storeOptions)) {
             const instance = new this(store, options) as Instance
@@ -262,7 +262,7 @@ export default class Store extends PluginStoreEventSubscriber {
      * Initializes the tracer for plugin subscriptions if the createTracer option is provided.
      * @param options The plugin subscription options containing the createTracer function.
      */
-    private initializeEventsRegistry(options: StoreClassConstructorParams) {
+    private initializeEventsRegistry(options: EnhancedStoreOptions) {
         this._createTracer = options?.createTracer
         this._eventsRegistry = options?.eventsRegistry
     }

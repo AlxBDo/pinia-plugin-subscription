@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import EventSubscription from '../events/events-subscription'
-import StoreEvent from '../events/store-event'
+import EventSubscription from '../events/EventsSubscription'
+import StoreEvent from '../events/StoreEvent'
 import { createEventsRegistry } from '../factories/events-registry'
 
 describe('EventsSubscriber', () => {

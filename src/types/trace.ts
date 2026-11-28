@@ -26,7 +26,7 @@ export interface TraceEventMetadata {
     namespace: string
     /** Instance the event belongs to, usually a Pinia `store.$id`. */
     scope?: string
-    /** Emitting class name, e.g. `PluginSubscription`. */
+    /** Emitting class name, e.g. `PluginOrchestrator`. */
     source: string
 }
 
@@ -71,7 +71,7 @@ export interface Tracer {
 }
 
 /**
- * Contract between the plugin and a tracing package, passed through `PluginSubscriptionOptions.tracerHandler`.
+ * Contract between the plugin and a tracing package, passed through `PluginOrchestratorOptions.tracerHandler`.
  * Without a handler, tracing is inactive and costs nothing.
  */
 export interface TracerHandler {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createTraceListener } from '../factories/trace-listener'
-import { pluginName, pluginSubscriptionNamespace } from '../utils/constants'
+import { pluginName, pluginOrchestratorNamespace } from '../utils/constants'
 
 import type { TraceEvent } from '../types/trace'
 
@@ -9,7 +9,7 @@ function createEvent(overrides: Partial<TraceEvent> = {}): TraceEvent {
         level: 'debug',
         label: 'Store:mutation',
         namespace: 'store:mutation',
-        source: 'PluginSubscription',
+        source: pluginName,
         timestamp: 1,
         ...overrides
     }
@@ -63,7 +63,11 @@ describe('createTraceListener', () => {
 
         expect(listener.filter(createEvent({
             source: pluginName,
-            namespace: `${pluginSubscriptionNamespace}:invoke`
+            namespace: `${pluginOrchestratorNamespace}:invoke`
+        }))).toBe(true)
+        expect(listener.filter(createEvent({
+            source: pluginName,
+            namespace: 'pluginorchestrator:context'
         }))).toBe(true)
         expect(listener.filter(createEvent({
             source: pluginName,

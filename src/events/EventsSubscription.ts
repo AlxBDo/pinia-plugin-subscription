@@ -1,5 +1,4 @@
-import Event from './event';
-import StoreEvent from './store-event';
+import StoreEvent from './StoreEvent';
 import type { Event as EventInterface, EventSubscription as EventSubscriptionInterface, StoreEvent as StoreEventInterface, StoreEventConstructorOptions } from '../types/events';
 
 type EventKeys = keyof StoreEventInterface;

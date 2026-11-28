@@ -31,7 +31,7 @@ const traceGroupsRegistry = createTracerRegistry()
 const remove = traceGroupsRegistry.addListener({
   filter: [
     { target: 'scope', value: 'cart' },
-    { target: 'namespace', comparator: 'startsWith', value: 'pluginsubscription:subscription:' }
+    { target: 'namespace', comparator: 'startsWith', value: 'pluginorchestrator:subscription:' }
   ],
   handler: event => console.log(event.label, event.payload)
 })
@@ -88,7 +88,7 @@ By default, all criteria must match. Supported comparators are `equals` (the def
 traceGroupsRegistry.addListener({
   filter: [
     { target: 'scope', value: 'cart' },
-    { target: 'namespace', comparator: 'startsWith', value: 'pluginsubscription:subscription:' }
+    { target: 'namespace', comparator: 'startsWith', value: 'pluginorchestrator:subscription:' }
   ],
   handler: event => console.log(event.label)
 }, { filterMode: 'every' })
@@ -128,7 +128,7 @@ Use `addListener()` when you need other metadata criteria or custom filter logic
 | `timestamp` | `Date.now()` at emission |
 | `error` | Present on `error` events |
 
-By default, `Store` prefixes its `_name` to labels and derived namespaces. Library events use `PluginSubscription` as their prefix (for example, `pluginsubscription:store:mutation` and `pluginsubscription:subscription:delivery`). Set `this.traceOptions.prefixLabelWithName = false` in a `Store` subclass to omit its prefix, or provide an explicit namespace to `trace()` / `traceError()`.
+By default, `EnhancedStore` prefixes its `_name` to labels and derived namespaces. Library events use `PluginOrchestrator` as their prefix (for example, `pluginorchestrator:store:mutation` and `pluginorchestrator:subscription:delivery`). Set `this.traceOptions.prefixLabelWithName = false` in an `EnhancedStore` subclass to omit its prefix, or provide an explicit namespace to `trace()` / `traceError()`.
 
 ## Trace groups glossary
 
@@ -152,7 +152,7 @@ registry.addListener([{ target: 'groupId', comparator: 'startsWith', value: 'car
 
 `getTraceGroupName(groupId)` returns the readable name of a group (its last segment, without the counter). The plugin's action trace labels include the invoked action name (`store:onAction:<name>`).
 
-Subscribers declared with `hydration: 'defer'` run after `plugin()` has closed its `PluginSubscription:context` group. Each deferred run opens its own sub-group of the plugin group (label `subscriber:deferred`, `groupId` `<id>/plugin/deferred:<subscriber>#<n>`); traces emitted by the subscriber during that run, such as those of a `Store` subclass, carry its `groupId`. The group stays open until asynchronous `hydrate()` / `afterHydration()` promises settle (fulfilled or rejected). A promise that never settles would keep the group open: after `deferredTraceGroupTimeout` milliseconds (plugin option, default `2500`) the group is closed anyway and a `subscriber:deferred:timeout` error is traced inside it.
+Subscribers declared with `hydration: 'defer'` run after `plugin()` has closed its `PluginOrchestrator:context` group. Each deferred run opens its own sub-group of the plugin group (label `subscriber:deferred`, `groupId` `<id>/plugin/deferred:<subscriber>#<n>`); traces emitted by the subscriber during that run, such as those of an `EnhancedStore` subclass, carry its `groupId`. The group stays open until asynchronous `hydrate()` / `afterHydration()` promises settle (fulfilled or rejected). A promise that never settles would keep the group open: after `deferredTraceGroupTimeout` milliseconds (plugin option, default `2500`) the group is closed anyway and a `subscriber:deferred:timeout` error is traced inside it.
 
 ## Journal
 
@@ -233,14 +233,16 @@ if (import.meta.env.DEV) {
 ## Emitting your own events
 
 ```ts
-class CartStore extends Store {
+import { EnhancedStore } from 'pinia-plugin-subscription/helpers'
+
+class CartStore extends EnhancedStore {
   hydrate() {
     this.trace('cart:hydrate', this.store.$id, () => ({ items: this.state.items }))
   }
 }
 ```
 
-`trace(label, scope?, payload?, namespace?)` and `traceError(label, error, scope?, payload?, namespace?)` are protected helpers shared by `Store`, `PluginSubscriber` and `PluginSubscription`. A `Store` sets its tracer's default scope to the store ID. Its `_name` is included in the label by default; unless an explicit namespace is provided, the normalized label is used as the namespace.
+`trace(label, scope?, payload?, namespace?)` and `traceError(label, error, scope?, payload?, namespace?)` are protected helpers shared by `EnhancedStore`, `StoreSubscriber` and `PluginOrchestrator`. An `EnhancedStore` sets its tracer's default scope to the store ID. Its `_name` is included in the label by default; unless an explicit namespace is provided, the normalized label is used as the namespace.
 
 Always prefer the **function form** for `payload`: it is only invoked once a listener matches, so unobserved tracing costs nothing.
 

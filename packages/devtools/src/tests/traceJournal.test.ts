@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createTracerRegistry } from '../factories/trace-registry'
 import { createTraceJournal } from '../system/TraceJournal'
-import { PluginSubscription } from 'pinia-plugin-subscription/helpers'
+import { PluginOrchestrator } from 'pinia-plugin-subscription/helpers'
 
 import type { TraceEvent } from '../types/trace'
 
@@ -108,7 +108,7 @@ describe('registry journal', () => {
 
     it('correlates the events of one action and keeps the store context', () => {
         const registry = createTracerRegistry({ journal: true })
-        const plugin = new PluginSubscription(
+        const plugin = new PluginOrchestrator(
             [{ name: 'sub', subscriptions: { $onAction: [() => { }] } } as any],
             { tracerHandler: registry.tracerHandler } as any
         )

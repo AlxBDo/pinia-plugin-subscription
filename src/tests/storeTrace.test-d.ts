@@ -1,8 +1,8 @@
 import { describe, expectTypeOf, it } from 'vitest'
-import PluginSubscriber from '../core/PluginSubscriber'
-import Store from '../core/Store'
+import StoreSubscriber from '../subscribers/StoreSubscriber'
+import EnhancedStore from '../enhanced-store/EnhancedStore'
 
-class TraceStore extends Store {
+class TraceStore extends EnhancedStore {
     report(): void {
         this.trace('test')
         this.traceError('test', new Error('failure'))
@@ -12,7 +12,7 @@ class TraceStore extends Store {
 
 describe('Store tracing visibility', () => {
     it('preserves the wrapper type when looking up a subscriber store instance', () => {
-        expectTypeOf<ReturnType<PluginSubscriber<TraceStore>['getStoreInstance']>>()
+        expectTypeOf<ReturnType<StoreSubscriber<TraceStore>['getStoreInstance']>>()
             .toEqualTypeOf<TraceStore | undefined>()
     })
 

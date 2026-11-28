@@ -5,7 +5,7 @@ import { createPlugin, defineAStoreCtx } from 'pinia-plugin-subscription'
 import { createTracerRegistry } from '../factories/trace-registry'
 import { buildContextView, describeSubscribers } from '../utils/traceContext'
 
-import type { PluginSubscriberInterface } from 'pinia-plugin-subscription/types'
+import type { StoreSubscriberInterface } from 'pinia-plugin-subscription/types'
 
 class Named {
     private _name: string
@@ -19,7 +19,7 @@ describe('traceContext', () => {
         const registry = createTracerRegistry({ journal: true, redact: true })
         const pinia = createPinia()
         createApp({}).use(pinia)
-        const subscriber: PluginSubscriberInterface = {
+        const subscriber: StoreSubscriberInterface = {
             name: 'test-extension',
             invoke: ({ store }) => {
                 Object.assign(store, { addError: () => {}, errors: [] })

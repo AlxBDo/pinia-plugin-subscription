@@ -1,4 +1,4 @@
 export const pluginName: string = 'pinia-plugin-subscription'
-export const pluginSubscriptionClassName = 'PluginSubscription'
-/** Prefix of every namespace emitted by `PluginSubscription` (labels are lowercased into namespaces). */
-export const pluginSubscriptionNamespace: string = pluginSubscriptionClassName.toLowerCase()
+export const pluginOrchestratorClassName = 'PluginOrchestrator'
+/** Prefix of every namespace emitted by `PluginOrchestrator` (labels are lowercased into namespaces). */
+export const pluginSubscriptionNamespace: string = pluginOrchestratorClassName.toLowerCase()

@@ -2,7 +2,7 @@ import { createPinia, defineStore } from 'pinia'
 import { describe, expect, it } from 'vitest'
 import { ref } from 'vue'
 
-import Store from '../core/Store'
+import EnhancedStore from '../enhanced-store/EnhancedStore'
 import type { PluginStoreOptions } from '../types'
 
 describe('Store.addToState with Pinia', () => {
@@ -11,7 +11,7 @@ describe('Store.addToState with Pinia', () => {
             count: ref(0)
         }))
         const piniaStore = useSetupStore(createPinia())
-        const pluginStore = new Store(piniaStore, { storeOptions: {} } as PluginStoreOptions)
+        const pluginStore = new EnhancedStore(piniaStore, { storeOptions: {} } as PluginStoreOptions)
         const storeWithPluginState = piniaStore as typeof piniaStore & { pluginIsActive: boolean }
 
         pluginStore.addToState('pluginIsActive', true)

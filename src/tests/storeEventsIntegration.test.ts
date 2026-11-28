@@ -1,13 +1,13 @@
 import { createPinia, defineStore } from 'pinia'
 import { createApp } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
-import PluginSubscriber from '../core/PluginSubscriber'
-import PluginSubscription from '../core/PluginSubscription'
-import Store from '../core/Store'
+import StoreSubscriber from '../subscribers/StoreSubscriber'
+import PluginOrchestrator from '../orchestration/PluginOrchestrator'
+import EnhancedStore from '../enhanced-store/EnhancedStore'
 import { STORE } from '../dictionaries/plugin-subscription-event'
 
 import type { PiniaPluginContext, Store as PiniaStore } from 'pinia'
-import type { PluginOptions, StoreClassConstructorParams } from '../types/plugin'
+import type { PluginOptions, EnhancedStoreOptions } from '../types/plugin'
 
 describe('Store event subscriptions', () => {
     it('calls every store disposal hook with its instance before clearing subscriptions', () => {
@@ -15,23 +15,23 @@ describe('Store event subscriptions', () => {
         const store = defineStore('dispose-hooks', {})(pinia)
         const hooks: string[] = []
 
-        class DisposableStore extends Store {
+        class DisposableStore extends EnhancedStore {
             protected static override _requiredKeysValidation: false = false
 
-            constructor(piniaStore: PiniaStore, options: StoreClassConstructorParams) {
+            constructor(piniaStore: PiniaStore, options: EnhancedStoreOptions) {
                 super(piniaStore, options)
                 this.onDispose(store => hooks.push(store.$id))
             }
         }
-        class FirstPlugin extends PluginSubscriber<DisposableStore> {
+        class FirstPlugin extends StoreSubscriber<DisposableStore> {
             protected _name = 'first'
             constructor() { super(DisposableStore.customizeStore.bind(DisposableStore)) }
         }
-        class SecondPlugin extends PluginSubscriber<DisposableStore> {
+        class SecondPlugin extends StoreSubscriber<DisposableStore> {
             protected _name = 'second'
             constructor() { super(DisposableStore.customizeStore.bind(DisposableStore)) }
         }
-        new PluginSubscription([new FirstPlugin(), new SecondPlugin()]).plugin({
+        new PluginOrchestrator([new FirstPlugin(), new SecondPlugin()]).plugin({
             app: createApp({}), pinia, store, options: { actions: {}, storeOptions: {} }
         })
 
@@ -52,7 +52,7 @@ describe('Store event subscriptions', () => {
         const firstDispose = vi.fn()
         const secondDispose = vi.fn()
 
-        class EventStore extends Store {
+        class EventStore extends EnhancedStore {
             protected static override _requiredKeysValidation: false = false
 
             protected override init(): void {
@@ -63,7 +63,7 @@ describe('Store event subscriptions', () => {
             }
         }
 
-        class ScopedPlugin extends PluginSubscriber<EventStore> {
+        class ScopedPlugin extends StoreSubscriber<EventStore> {
             protected _name: string
 
             constructor(name: string, private readonly target: PiniaStore) {
@@ -76,7 +76,7 @@ describe('Store event subscriptions', () => {
             }
         }
 
-        const plugin = new PluginSubscription([
+        const plugin = new PluginOrchestrator([
             new ScopedPlugin('first-plugin', firstStore),
             new ScopedPlugin('second-plugin', secondStore)
         ])
@@ -116,7 +116,7 @@ describe('Store event subscriptions', () => {
         const onError = vi.fn()
         const secondBefore = vi.fn()
 
-        class EventStore extends Store {
+        class EventStore extends EnhancedStore {
             protected static override _requiredKeysValidation: false = false
 
             protected override init(): void {
@@ -135,14 +135,14 @@ describe('Store event subscriptions', () => {
             }
         }
 
-        class EventPlugin extends PluginSubscriber<EventStore> {
+        class EventPlugin extends StoreSubscriber<EventStore> {
             protected _name = 'event-plugin'
             constructor() {
                 super(EventStore.customizeStore.bind(EventStore))
             }
         }
 
-        new PluginSubscription([new EventPlugin()]).plugin({
+        new PluginOrchestrator([new EventPlugin()]).plugin({
             app: createApp({}), pinia, store, options: { actions: {}, storeOptions: {} }
         })
 
