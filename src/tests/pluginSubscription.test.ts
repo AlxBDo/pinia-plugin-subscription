@@ -416,7 +416,10 @@ describe('PluginOrchestrator', () => {
             expect(secondInvoke).toHaveBeenCalledTimes(2)
 
             firstStore.$dispose!()
-            expect((pluginSub as any)._deliverer.isSubscriberDelivered(getStoreInstanceScopedKey('x', secondStore))).toBe(true)
+            expect((pluginSub as any)._deliverer.isSubscriberDelivered(
+                secondStore,
+                getStoreInstanceScopedKey('x', secondStore)
+            )).toBe(true)
             pluginSub.plugin(createContext(secondStore))
             expect(secondInvoke).toHaveBeenCalledTimes(2)
         })
@@ -932,23 +935,17 @@ describe('PluginOrchestrator', () => {
             const mutationCb = vi.fn()
             const onActionCb = vi.fn()
 
-            const fakeStoreForMutation: any = {
-                $id: 'mut-store',
-                $subscribe: (cb: Function) => cb({ type: 'mut' })
-            }
-
-            // onAction subscriptions are wired on the plugin-context store
-            // (in real usage, the store returned by storeOnActionSubscription is the context store)
             const baseStore: any = {
                 $state: {},
                 $id: 'base',
                 $patch: vi.fn(),
                 $reset: vi.fn(),
+                $subscribe: (cb: Function) => cb({ type: 'mut' }),
                 $onAction: (cb: Function) => cb({ after: vi.fn(), args: [], name: 'test', onError: vi.fn() })
             }
 
             // Provide native subscriptions on the subscriber
-            subscriber.storeMutationSubscription = () => ({ store: fakeStoreForMutation, callback: mutationCb })
+            subscriber.storeMutationSubscription = () => ({ store: baseStore, callback: mutationCb })
             subscriber.storeOnActionSubscription = () => ({ store: baseStore, callback: onActionCb })
 
             // Also provide plugin-level subscriptions to invoke
@@ -1186,7 +1183,7 @@ describe('PluginOrchestrator', () => {
             pluginSub.plugin({ store: mockStore, options: {} } as any)
 
             const subscriberKey = getStoreInstanceScopedKey('dispose-tracker', mockStore)
-            expect((pluginSub as any)._deliverer.isSubscriberDelivered(subscriberKey)).toBe(true)
+            expect((pluginSub as any)._deliverer.isSubscriberDelivered(mockStore, subscriberKey)).toBe(true)
 
             mockStore.$dispose = vi.fn(() => {
                 ; (pluginSub as any)._registry.clearStore(mockStore)
@@ -1194,7 +1191,7 @@ describe('PluginOrchestrator', () => {
             })
             mockStore.$dispose()
 
-            expect((pluginSub as any)._deliverer.isSubscriberDelivered(subscriberKey)).toBe(false)
+            expect((pluginSub as any)._deliverer.isSubscriberDelivered(mockStore, subscriberKey)).toBe(false)
         })
     })
 
@@ -1457,12 +1454,12 @@ describe('PluginOrchestrator', () => {
             expect(nestedInvoke).not.toHaveBeenCalled()
             expect(subscriberScheduler).toHaveBeenCalledTimes(1)
             const subscriptionKey = getStoreInstanceScopedKey('child', mockStore)
-            expect((pluginSub as any)._deliverer.isSubscriptionScheduled(subscriptionKey)).toBe(true)
+            expect((pluginSub as any)._deliverer.isSubscriptionScheduled(mockStore, subscriptionKey)).toBe(true)
 
             scheduledCallbacks[0]!()
 
             expect(nestedInvoke).toHaveBeenCalledTimes(1)
-            expect((pluginSub as any)._deliverer.isSubscriptionScheduled(subscriptionKey)).toBe(false)
+            expect((pluginSub as any)._deliverer.isSubscriptionScheduled(mockStore, subscriptionKey)).toBe(false)
         })
     })
 

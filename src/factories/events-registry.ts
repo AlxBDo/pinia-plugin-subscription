@@ -3,7 +3,7 @@ import { createMessengerRegistry } from './messenger-registry'
 import EventsEmitter from '../events/EventsEmitter'
 import Messenger from '../services/messenger'
 import { generateUniqueId } from '../utils/id'
-import StoresEventsSubscriptionsRegistry from '../events/StoresEventsSubscriptions-registry'
+import StoresEventsSubscriptionsRegistry from '../events/StoresEventsSubscriptionsRegistry'
 import type EventSubscriber from '../events/EventsSubscriber'
 import type { EventSubscription } from '../types/events'
 

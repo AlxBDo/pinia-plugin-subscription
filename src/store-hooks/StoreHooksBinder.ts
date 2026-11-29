@@ -1,6 +1,6 @@
 import { getStoreInstanceScopedKey } from "../utils/store"
 import { STORE } from "../dictionaries/plugin-subscription-event"
-import { traceGroups } from "../utils/traceGroups"
+import { traceGroups } from "../tracing/trace-groups"
 
 import type { StateTree, Store, SubscriptionCallbackMutation } from "pinia"
 import type { StoreEventsGateway, TraceReporter } from "../types/core"
@@ -125,7 +125,7 @@ export default class StoreHooksBinder {
                 this._groups.endAfter(pending, closeGroup)
                 this.executeStoreOnActionAfterCallbacks(after, storageKey, store, name, actionId, callId, invocationKey)
                 this.executeStoreOnActionOnErrorCallbacks(onError, storageKey, store, name, actionId, callId, invocationKey)
-                this._registry.clearOnActionCallbacks(storageKey)
+                this._registry.clearOnActionCallbacks(storageKey, store)
             } catch (error) {
                 this._events.emit(store, STORE.ACTION_ERROR, () => ({
                     action: name, error, invocationKey
@@ -145,7 +145,7 @@ export default class StoreHooksBinder {
         callId: number,
         invocationKey?: symbol
     ) {
-        const afterCallbacks = this._registry.getOnActionAfterCallbacks(storageKey)
+        const afterCallbacks = this._registry.getOnActionAfterCallbacks(storageKey, store)
         if (afterCallbacks?.length || invocationKey) {
             after((result) => {
                 if (invocationKey && !this._registry.isDisposed(store)) {
@@ -188,7 +188,7 @@ export default class StoreHooksBinder {
         callId: number,
         invocationKey?: symbol
     ) {
-        const onErrorCallbacks = this._registry.getOnActionOnErrorCallbacks(storageKey)
+        const onErrorCallbacks = this._registry.getOnActionOnErrorCallbacks(storageKey, store)
 
         if (onErrorCallbacks?.length || invocationKey) {
             onError((error) => {

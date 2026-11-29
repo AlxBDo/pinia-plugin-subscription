@@ -1,5 +1,5 @@
 import Messenger from '../services/messenger'
-import type { MessengerEmitter, MessengerSubscriber } from '../services/messenger-provider'
+import type { MessengerEmitter, MessengerSubscriber } from '../services/messengerProvider'
 
 /**
  * Factory function to create a messenger registry.

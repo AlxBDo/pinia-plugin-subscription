@@ -17,7 +17,6 @@ import type {
     StoreOnActionSubscriptionReturn
 } from "../types/plugin"
 import type { StoreOptions, StatePropertyValue } from "../types/store"
-import type { EventRegistry } from "../types/events"
 import type { Tracer } from "../types/trace"
 
 /**
@@ -27,7 +26,7 @@ import type { Tracer } from "../types/trace"
  * This class is intended to be extended by specific store implementations
  * that require enhanced capabilities such as structured tracing and plugin subscriptions.
  */
-export default class Store extends TraceableStoreEventsSubscriber {
+export default class EnhancedStore extends TraceableStoreEventsSubscriber {
     protected _name: string = 'Store'
     private _createTracer?: () => Tracer
     private _onAction?: StoreOnActionSubscriptionCallback
@@ -162,7 +161,7 @@ export default class Store extends TraceableStoreEventsSubscriber {
      * @template Instance The type of the store instance being created.
      * @returns The created store instance of type `Instance`, or undefined if the required keys are not present.
      */
-    static customizeStore<Instance extends Store>(
+    static customizeStore<Instance extends EnhancedStore>(
         store: PiniaStore,
         options: EnhancedStoreOptions
     ): Instance | undefined {
