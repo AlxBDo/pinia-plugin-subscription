@@ -89,7 +89,7 @@ export default class PluginOrchestrator extends TraceableEmitter {
     private executeSubscriber(context: PiniaPluginContext, subscriber: StoreSubscriberInterface): Promise<unknown> | undefined {
         const subscriberKey = this._deliverer.defineSubscriberKey(subscriber, context.store)
 
-        if (this._deliverer.isSubscriberDelivered(subscriberKey)) {
+        if (this._deliverer.isSubscriberDelivered(context.store, subscriberKey)) {
             return
         }
 
@@ -101,7 +101,7 @@ export default class PluginOrchestrator extends TraceableEmitter {
             return
         }
         this.emit(context.store, SUBSCRIBER.INVOKED, () => ({ subscriber: subscriber.name }))
-        this._deliverer.markSubscriberDelivered(subscriberKey)
+        this._deliverer.markSubscriberDelivered(context.store, subscriberKey)
         let hydrateResult: void | Promise<void>
 
         try {
@@ -175,6 +175,7 @@ export default class PluginOrchestrator extends TraceableEmitter {
             return
         }
 
+        this._registry.initStoreRegistry(store)
         const subscribtions = {
             $onAction: [],
             $subscribe: [],
@@ -204,7 +205,7 @@ export default class PluginOrchestrator extends TraceableEmitter {
                     const subscriberKey = this._deliverer.defineSubscriberKey(subscriber, store)
                     const execution = this._policy.resolveExecution(subscriber)
 
-                    if (this._deliverer.isSubscriberHandled(subscriberKey)) {
+                    if (this._deliverer.isSubscriberHandled(store, subscriberKey)) {
                         return
                     }
 

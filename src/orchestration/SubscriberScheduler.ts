@@ -1,4 +1,4 @@
-import { getStoreInstanceKeyPrefix, getStoreInstanceScopedKey } from "../utils/store"
+import { getStoreInstanceScopedKey } from "../utils/store"
 import { isEmpty } from "../utils/validation"
 import { traceGroups } from "../tracing/trace-groups"
 
@@ -14,12 +14,11 @@ import type ExecutionPolicy from "./ExecutionPolicy"
 import type StoreHooksRegistry from "../store-hooks/StoreHooksRegistry"
 import type TraceGroupHelper from "../tracing/TraceGroupHelper"
 
-function clearKeysByPrefix(keys: Set<string>, prefix: string): void {
-    for (const key of Array.from(keys)) {
-        if (key.startsWith(prefix)) {
-            keys.delete(key)
-        }
-    }
+interface StoreSchedulingState {
+    subscribersDelivered: Set<string>
+    subscribersScheduled: Set<string>
+    subscriptionsDelivered: Set<string>
+    subscriptionsScheduled: Set<string>
 }
 
 /** Delivers subscriptions to plugins and tracks which subscribers/subscriptions already ran or are scheduled. */
@@ -28,10 +27,7 @@ export default class SubscriberScheduler {
     private _policy: ExecutionPolicy
     private _registry: StoreHooksRegistry
     private _reporter: TraceReporter
-    private _subscribersDelivered: Set<string> = new Set()
-    private _subscribersScheduled: Set<string> = new Set()
-    private _subscriptionsDelivered: Set<string> = new Set()
-    private _subscriptionsScheduled: Set<string> = new Set()
+    private _stores: WeakMap<Store, StoreSchedulingState> = new WeakMap()
 
     constructor(
         policy: ExecutionPolicy,
@@ -46,12 +42,7 @@ export default class SubscriberScheduler {
     }
 
     clearStore(store: Store): void {
-        const keyPrefix = getStoreInstanceKeyPrefix(store)
-
-        clearKeysByPrefix(this._subscribersDelivered, keyPrefix)
-        clearKeysByPrefix(this._subscribersScheduled, keyPrefix)
-        clearKeysByPrefix(this._subscriptionsDelivered, keyPrefix)
-        clearKeysByPrefix(this._subscriptionsScheduled, keyPrefix)
+        this._stores.delete(store)
     }
 
     defineSubscriberKey(subscriber: StoreSubscriberInterface, store: Store): string {
@@ -62,21 +53,22 @@ export default class SubscriberScheduler {
         return getStoreInstanceScopedKey(pluginName, store)
     }
 
-    isSubscriberDelivered(subscriberKey: string): boolean {
-        return this._subscribersDelivered.has(subscriberKey)
+    isSubscriberDelivered(store: Store, subscriberKey: string): boolean {
+        return this.getStoreState(store).subscribersDelivered.has(subscriberKey)
     }
 
     /** A subscriber is handled once it ran or while its deferred run is scheduled. */
-    isSubscriberHandled(subscriberKey: string): boolean {
-        return this._subscribersDelivered.has(subscriberKey) || this._subscribersScheduled.has(subscriberKey)
+    isSubscriberHandled(store: Store, subscriberKey: string): boolean {
+        const state = this.getStoreState(store)
+        return state.subscribersDelivered.has(subscriberKey) || state.subscribersScheduled.has(subscriberKey)
     }
 
-    markSubscriberDelivered(subscriberKey: string): void {
-        this._subscribersDelivered.add(subscriberKey)
+    markSubscriberDelivered(store: Store, subscriberKey: string): void {
+        this.getStoreState(store).subscribersDelivered.add(subscriberKey)
     }
 
-    isSubscriptionScheduled(subscriptionKey: string): boolean {
-        return this._subscriptionsScheduled.has(subscriptionKey)
+    isSubscriptionScheduled(store: Store, subscriptionKey: string): boolean {
+        return this.getStoreState(store).subscriptionsScheduled.has(subscriptionKey)
     }
 
     /**
@@ -91,12 +83,12 @@ export default class SubscriberScheduler {
     ): void {
         const scheduler = this._policy.resolveHydrationScheduler(subscriber)
 
-        this._subscribersScheduled.add(subscriberKey)
+        this.getStoreState(context.store).subscribersScheduled.add(subscriberKey)
         scheduler(() => {
             if (this._registry.isDisposed(context.store)) {
                 return
             }
-            this._subscribersScheduled.delete(subscriberKey)
+            this.getStoreState(context.store).subscribersScheduled.delete(subscriberKey)
 
             // Deferred runs happen after plugin() closed its group: open one so their traces stay grouped by store
             const storeId = context.store.$id
@@ -121,13 +113,14 @@ export default class SubscriberScheduler {
         context: PiniaPluginContext,
         pluginSubscriptions: PluginSubscriptions
     ): void {
+        const state = this.getStoreState(context.store)
         Object.entries(pluginSubscriptions).forEach(([pluginName, pluginSubscription]) => {
             const subscriptionKey = this.defineSubscriptionKey(pluginName, context.store)
             const execution = this._policy.resolveExecution(pluginSubscription.subscription)
 
             if (
-                this._subscriptionsDelivered.has(subscriptionKey)
-                || this._subscriptionsScheduled.has(subscriptionKey)
+                state.subscriptionsDelivered.has(subscriptionKey)
+                || state.subscriptionsScheduled.has(subscriptionKey)
             ) {
                 return
             }
@@ -139,12 +132,12 @@ export default class SubscriberScheduler {
             if (this._policy.shouldScheduleAfterHydration(execution)) {
                 const scheduler = this._policy.resolveHydrationScheduler(pluginSubscription.subscription)
 
-                this._subscriptionsScheduled.add(subscriptionKey)
+                state.subscriptionsScheduled.add(subscriptionKey)
                 scheduler(() => {
                     if (this._registry.isDisposed(context.store)) {
                         return
                     }
-                    this._subscriptionsScheduled.delete(subscriptionKey)
+                    this.getStoreState(context.store).subscriptionsScheduled.delete(subscriptionKey)
                     this.subscriptionDeliverySafely(context, pluginName, pluginSubscription)
                 })
                 return
@@ -160,7 +153,8 @@ export default class SubscriberScheduler {
         pluginSubscription: PluginOrchestrator
     ): void {
         try {
-            if (this._subscriptionsDelivered.has(this.defineSubscriptionKey(pluginName, store))) {
+            const state = this.getStoreState(store)
+            if (state.subscriptionsDelivered.has(this.defineSubscriptionKey(pluginName, store))) {
                 return
             }
 
@@ -180,7 +174,7 @@ export default class SubscriberScheduler {
             subscription.invoke(
                 { store, options: { ...options, ...pluginOptions } } as PiniaPluginContext
             )
-            this._subscriptionsDelivered.add(this.defineSubscriptionKey(pluginName, store))
+            state.subscriptionsDelivered.add(this.defineSubscriptionKey(pluginName, store))
 
             if (!isEmpty(stores)) {
                 stores?.forEach(
@@ -197,5 +191,20 @@ export default class SubscriberScheduler {
         } catch (e) {
             this._reporter.traceError('subscription:delivery', e, store.$id, () => ({ groupId: traceGroups.plugin(store.$id) }))
         }
+    }
+
+    private getStoreState(store: Store): StoreSchedulingState {
+        let state = this._stores.get(store)
+        if (!state) {
+            state = {
+                subscribersDelivered: new Set(),
+                subscribersScheduled: new Set(),
+                subscriptionsDelivered: new Set(),
+                subscriptionsScheduled: new Set()
+            }
+            this._stores.set(store, state)
+        }
+
+        return state
     }
 }
