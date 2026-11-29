@@ -1,6 +1,6 @@
 import { getStoreInstanceScopedKey } from "../utils/store"
 import { STORE } from "../dictionaries/plugin-subscription-event"
-import { traceGroups } from "../utils/traceGroups"
+import { traceGroups } from "../tracing/trace-groups"
 
 import type { StateTree, Store, SubscriptionCallbackMutation } from "pinia"
 import type { StoreEventsGateway, TraceReporter } from "../types/core"

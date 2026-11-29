@@ -3,7 +3,7 @@ import { PLUGIN, STORE, SUBSCRIBER } from "../dictionaries/plugin-subscription-e
 import { isEmpty } from "../utils/validation"
 import { pluginName } from "../utils/constants"
 import { createEventsRegistry } from "../factories/events-registry"
-import { traceGroups } from "../utils/traceGroups"
+import { traceGroups } from "../tracing/trace-groups"
 import ExecutionPolicy from "./ExecutionPolicy"
 import StoreHooksBinder from "../store-hooks/StoreHooksBinder"
 import StoreHooksRegistry from "../store-hooks/StoreHooksRegistry"

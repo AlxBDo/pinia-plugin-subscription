@@ -13,4 +13,4 @@ export {
     STORE as STORE_EVENTS,
     SUBSCRIBER as SUBSCRIBER_EVENTS
 } from '../dictionaries/plugin-subscription-event'
-export { traceGroups } from '../utils/traceGroups'
+export { traceGroups } from '../tracing/trace-groups'

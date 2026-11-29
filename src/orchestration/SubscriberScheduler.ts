@@ -1,6 +1,6 @@
 import { getStoreInstanceKeyPrefix, getStoreInstanceScopedKey } from "../utils/store"
 import { isEmpty } from "../utils/validation"
-import { traceGroups } from "../utils/traceGroups"
+import { traceGroups } from "../tracing/trace-groups"
 
 import type { PiniaPluginContext, Store } from "pinia"
 import type { AnyObject } from "../types"

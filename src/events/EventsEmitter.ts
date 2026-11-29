@@ -1,4 +1,4 @@
-import { MessengerEmitter } from '../services/messenger-provider'
+import { MessengerEmitter } from '../services/messengerProvider'
 import type Messenger from '../services/messenger'
 
 /**
