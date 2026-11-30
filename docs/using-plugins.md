@@ -8,6 +8,8 @@ features directly.
 If you want to **build your own pinia plugin** on top of this package, read
 the [plugin authoring guide](authoring-plugins.md) instead.
 
+Upgrading from 0.2.1? See the [migration guide](migration-0.2.1-to-1.0.0.md).
+
 > **Documentation convention:** JavaScript examples come first and are
 > complete and runnable as-is. TypeScript versions follow, adding type
 > annotations and generics. Types are always optional at runtime — they only
@@ -222,10 +224,8 @@ import { defineAStoreCtx, getEnhancedStore } from 'pinia-plugin-subscription'
 type EnhancedStore = { addItem: (value: unknown) => void }
 
 export const useMyStore = defineAStoreCtx('myStore', (ctx) => {
-  const enhanced = getEnhancedStore<EnhancedStore>(ctx)
-
   return {
-    addViaEnhanced: (value: unknown) => enhanced.addItem(value)
+    addViaEnhanced: (value: unknown) => getEnhancedStore<EnhancedStore>(ctx).addItem(value)
   }
 })
 ```

@@ -25,8 +25,12 @@ We will:
 
 | Version | Supported |
 |---------|-----------|
+| 1.0.x   | Not specified |
+| 0.2.x   | Not specified |
 | 0.1.x   | ✅ Yes    |
 | < 0.1   | ❌ No     |
+
+Contact the maintainers to confirm support for versions marked as not specified.
 
 ## Security Best Practices
 

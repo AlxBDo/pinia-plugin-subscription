@@ -8,7 +8,9 @@ This project provides:
 - an API to create a Pinia plugin from a list of subscribers;
 - optional `$reset` support and state rollback through the separate [`pinia-plugin-state-snapshots`](packages/state-snapshots/) package.
 
-Deferred subscribers attach their action and reset callbacks to their own store after hydration; disposing a store removes its callbacks.
+Deferred subscribers attach their action callbacks to their own store after
+hydration; disposing a store removes its callbacks. Reset callbacks are managed
+by the optional state-snapshots subscriber.
 If a snapshot cannot be created, the state-snapshots subscriber logs the error
 and lets the action run without that rollback snapshot.
 
@@ -36,6 +38,7 @@ The package serves two audiences:
 | --- | --- |
 | Use a compatible plugin (e.g. `pinia-plugin-extending-store`, `pinia-plugin-persist-state`, `pinia-plugin-state-snapshots`) or built-in store features (`defineAStore`, `$reset`) | [Using compatible plugins](docs/using-plugins.md) |
 | Build your own pinia plugin on top of `pinia-plugin-subscription` (API reference, `EnhancedStore` class, import subpaths, development and testing) | [Plugin authoring guide](docs/authoring-plugins.md) |
+| Upgrade from 0.2.1 to 1.0.0 | [Migration guide](docs/migration-0.2.1-to-1.0.0.md) |
 | Debug stores and plugins with structured trace events | [Tracing](packages/devtools/docs/tracing.md) |
 
 A runnable example lives in [`demo/`](demo/) (`npm run dev` for SPA mode or `npm run dev:ssr` for Vite SSR). The SSR example hydrates **one store from two environments**: a server-only subscriber loads request data (awaited before rendering and serializing Pinia state) and a client-only, deferred subscriber fills browser data after hydration, with a visual timeline; see the [reference implementation](docs/authoring-plugins.md#reference-implementation). Plugins built on this package are discoverable through the [`pinia-plugin-subscription` GitHub topic](https://github.com/topics/pinia-plugin-subscription).
@@ -127,4 +130,9 @@ MIT
 
 ## Publishing
 
-Both packages (`pinia-plugin-subscription` and `pinia-plugin-subscription-devtools`) are published to npm via GitHub Actions on the same release. GitHub releases marked as pre-releases are published with the `beta` dist-tag; stable releases use the default `latest` tag. The workflow runs `scripts/publish-unpublished.mjs`, which skips any package whose version is already on npm, so it can be safely re-run after a partial failure. It uses npm provenance for better supply-chain security and requires a `NPM_TOKEN` secret in the repository settings.
+The root package and the devtools and state-snapshots workspace packages are
+published to npm via GitHub Actions on the same release. GitHub releases
+marked as pre-releases use the `beta` dist-tag; stable releases use the
+default `latest` tag. The workflow runs `scripts/publish-unpublished.mjs`,
+which skips package versions already on npm, so it can be re-run after a
+partial failure. It uses npm provenance and requires a `NPM_TOKEN` secret.

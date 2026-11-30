@@ -4,6 +4,10 @@ Debugging tools for [`pinia-plugin-subscription`](https://github.com/AlxBDo/pini
 
 `pinia-plugin-subscription` only *emits* structured trace events. Install this package, usually as a development dependency, to consume them. It is never installed or loaded automatically.
 
+Upgrading from `pinia-plugin-subscription` 0.2.1? See the
+[migration guide](https://github.com/AlxBDo/pinia-plugin-subscription/blob/main/docs/migration-0.2.1-to-1.0.0.md#debugging-and-tracing)
+for the replacement of debug-name configuration.
+
 ## Installation
 
 ```bash

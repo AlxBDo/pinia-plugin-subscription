@@ -80,7 +80,7 @@ Limits: only keys are inspected, not values (a secret stored under an innocuous 
 
 ## Filtering events
 
-Criteria are evaluated against event metadata, before the payload is resolved. They can target the `source`, `namespace`, `scope` or `level` of an event.
+Criteria are evaluated against event metadata, before the payload is resolved. They can target string metadata fields such as `source`, `namespace`, `scope`, `level`, `groupId` or `actionId`.
 
 By default, all criteria must match. Supported comparators are `equals` (the default), `contains`, `startsWith` and `endsWith`; set `filterMode` to `some` to match any criterion:
 
@@ -144,10 +144,13 @@ Events emitted for a store are grouped by lifecycle. A `groupId` is a `/` separa
 | `traceGroups.onMutation(id, n)` | `<id>/onMutation#<n>` | `$subscribe` |
 | `traceGroups.reset(id, n)` | `<id>/reset#<n>` | `$reset` |
 
-You do not have to set a `groupId` yourself: while a group of a store is open, every trace emitted with that store as scope (subscribers, `Store` subclasses, custom tracers) joins the innermost open group. An explicit `groupId` in the payload wins, and is lifted to the event's `groupId` (like `actionId`), out of the payload. Listener handlers receive each event immediately and can use `groupId` to regroup them.
+You do not have to set a `groupId` yourself: while a group of a store is open, every trace emitted with that store as scope (subscribers, `EnhancedStore` subclasses, custom tracers) joins the innermost open group. An explicit `groupId` in the payload wins, and is lifted to the event's `groupId` (like `actionId`), out of the payload. Listener handlers receive each event immediately and can use `groupId` to regroup them.
 
 ```ts
-registry.addListener([{ target: 'groupId', comparator: 'startsWith', value: 'cart/onAction:' }])
+registry.addListener({
+  filter: [{ target: 'groupId', comparator: 'startsWith', value: 'cart/onAction:' }],
+  handler: event => console.log(event.label),
+})
 ```
 
 `getTraceGroupName(groupId)` returns the readable name of a group (its last segment, without the counter). The plugin's action trace labels include the invoked action name (`store:onAction:<name>`).
@@ -228,7 +231,7 @@ if (import.meta.env.DEV) {
 | `shortcut` | `Alt+Shift+P` | Toggle shortcut, `false` to disable |
 | `container` | `document.body` | Element the panel host is appended to |
 
-`mountTraceDevtools` returns `{ open, close, toggle, unmount }`. It does nothing outside a browser or without a journal. The panel uses `vue` (a peer dependency). The Context tab shows the store objects as they are when first opened.
+`mountTraceDevtools` returns `{ open, close, toggle, unmount }`. It does nothing outside a browser or without a journal. The panel uses `vue` (a peer dependency). The Context tab re-reads the store on render; redaction can instead provide a copied payload.
 
 ## Emitting your own events
 

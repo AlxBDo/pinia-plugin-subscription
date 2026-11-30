@@ -8,6 +8,10 @@ starts from the original values rather than reusing mutable references. It can
 also restore state when an action fails, helping stores remain consistent
 without adding snapshot logic to each action.
 
+For applications upgrading `pinia-plugin-subscription` from 0.2.1, see the
+[migration guide](https://github.com/AlxBDo/pinia-plugin-subscription/blob/main/docs/migration-0.2.1-to-1.0.0.md). Reset and rollback
+are no longer installed by the subscription package itself.
+
 ## Installation
 
 Install Pinia, Vue, the subscription package, and this plugin:
