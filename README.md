@@ -88,6 +88,8 @@ Discover more compatible plugins on the [`pinia-plugin-subscription` GitHub topi
 
 Subscriber delivery and cleanup tracking are scoped per Pinia store instance,
 even when stores from different Pinia instances share the same `$id`.
+Store events are routed by event name and store instance; subscriptions without
+an instance filter also receive matching emitted events from other instances.
 Class-based subscribers can use `getStoreInstance(context.store)` in lifecycle
 hooks to access the wrapper associated with that specific store.
 

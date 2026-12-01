@@ -1,4 +1,4 @@
-import Messenger from './messenger'
+import Messenger from './Messenger'
 import type {
     MessengerEmitter as MessengerEmitterInterface,
     MessengerProvider as MessengerProviderInterface,
@@ -14,13 +14,8 @@ export default abstract class MessengerProvider implements MessengerProviderInte
         return this._messenger
     }
 
-    get messengerChannel() {
-        return this._messengerChannel
-    }
-
     constructor(
-        private readonly _messenger: Messenger,
-        protected _messengerChannel: string
+        private readonly _messenger: Messenger
     ) { }
 }
 
@@ -29,8 +24,8 @@ export class MessengerEmitter extends MessengerProvider implements MessengerEmit
      * Emits an event to all subscribers.
      * @param payload The payload to emit.
      */
-    emit(payload: unknown): void {
-        this.messenger.send(this._messengerChannel, payload)
+    emit(channel: string, payload: unknown, scope?: string): void {
+        this.messenger.send(channel, payload, scope)
     }
 }
 
@@ -47,11 +42,10 @@ export abstract class MessengerSubscriber extends MessengerProvider implements M
 
     constructor(
         messenger: Messenger,
-        messengerChannel: string,
         private readonly _id: string
     ) {
-        super(messenger, messengerChannel)
-        this.subscribe()
+        super(messenger)
+        this.messenger.registerSubscriber(this)
     }
 
     /**
@@ -75,8 +69,8 @@ export abstract class MessengerSubscriber extends MessengerProvider implements M
         }
     }
 
-    private subscribe(): void {
-        this.messenger.addSubscriber(this._messengerChannel, this);
+    protected subscribe(channel: string | undefined, scope?: string): void {
+        this.messenger.addSubscriber(channel, this, scope);
     }
 
     /**
@@ -84,7 +78,6 @@ export abstract class MessengerSubscriber extends MessengerProvider implements M
      */
     unsubscribe(): void {
         try {
-            this.messenger.removeSubscriber(this._messengerChannel, this);
             this.clear();
         } catch (error) {
             console.error('[MessengerSubscriber] Error unsubscribing:', error);

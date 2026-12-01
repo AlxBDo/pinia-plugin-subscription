@@ -28,7 +28,7 @@ describe('EventSubscription', () => {
         const listener = vi.fn()
         secondSubscriber.addSubscription('test', listener)
         firstSubscriber.unsubscribe()
-        registry.emitter.emit(new Event('test'))
+        registry.emitter.emitEvent(new Event('test'))
         expect(listener).toHaveBeenCalledOnce()
         secondSubscriber.unsubscribe()
     })

@@ -1,5 +1,5 @@
 import type EventSubscriber from '../events/EventsSubscriber'
-import type { MessengerRegistry } from "../types/messenger"
+import type EventsEmitter from '../events/EventsEmitter'
 import type StoresEventsSubscriptionsRegistry from '../events/StoresEventsSubscriptionsRegistry'
 
 
@@ -14,7 +14,8 @@ export type EventConstructorOptions = Omit<Event, 'name'>
 
 export type EventPayload<T = Record<string, unknown> | unknown[]> = () => T | T
 
-export interface EventRegistry extends Omit<MessengerRegistry, "createSubscriber"> {
+export interface EventRegistry {
+    emitter: EventsEmitter
     createSubscriber: EventsSubscriberFactory
     subscriptionsRegistry: StoresEventsSubscriptionsRegistry
 }
