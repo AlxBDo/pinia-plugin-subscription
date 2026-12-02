@@ -25,10 +25,11 @@ Please be respectful and constructive in all interactions with other contributor
 
 ## Repository Layout
 
-This repository is an npm workspace with two published packages:
+This repository is an npm workspace with three packages:
 
 - `pinia-plugin-subscription` (repository root, `src/`): the plugin. It only *emits* trace events through the `TracerHandler` contract (`src/types/trace.ts`) and must never import the devtools package.
 - `pinia-plugin-subscription-devtools` (`packages/devtools/`): consumes trace events (registry, journal, redaction, in-page panel). It depends on the plugin through types only.
+- `pinia-plugin-state-snapshots` (`packages/state-snapshots/`): opt-in reset wrapping and action rollback, registered as a subscriber.
 
 Core tests use the in-memory tracer in `src/tests/support/testTracer.ts`; end-to-end tracing tests live in `packages/devtools/src/tests/`.
 
@@ -45,7 +46,7 @@ npm run coverage      # Generate coverage report
 ### Building
 
 ```bash
-npm run build         # Run tests, then build and check both packages
+npm run build         # Run tests, then build and check all three packages
 ```
 
 ### Preview Changes
@@ -83,10 +84,10 @@ npm run preview       # Preview production build
 
 Example:
 ```
-feat: add support for custom reset callbacks
+feat: add support for custom subscriber options
 
-- Implement resetStoreCallback in PluginSubscriberInterface
-- Add tests for reset functionality
+- Extend StoreOptionsExtensions with the new option
+- Add tests for the subscriber
 - Update documentation
 ```
 

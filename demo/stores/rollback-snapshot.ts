@@ -39,7 +39,7 @@ export const useRollbackSnapshotStore = (rollback = false) => defineAStore(
     }, {
     active: true,
     demo: true,
-    onResetStore: (store: Store) => {
+    onReset: (store: Store) => {
         console.log('Store has been reset and onResetStore are defined by store options', store)
     },
     rollbackAfterFailure: rollback ? {

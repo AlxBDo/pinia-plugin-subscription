@@ -3,7 +3,7 @@ import { PluginOrchestrator } from 'pinia-plugin-subscription/helpers'
 import { createApp } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import StateSnapshots from '../core/StateSnapshots'
-import { StateSnapshotsSubscriberClass } from '../plugin/state-snapshots-subscriber'
+import { StateSnapshotsSubscriberClass } from '../plugin/StateSnapshotsSubscriber'
 
 import type { PiniaPluginContext } from 'pinia'
 
@@ -216,7 +216,7 @@ describe('StateSnapshots', () => {
 
     it('keeps the original reset when capturing initial state fails', () => {
         const context = createContext({ overrideReset: true })
-        context.store.$state.unsupported = () => {}
+        context.store.$state.unsupported = () => { }
         const original = context.store.$reset
         const log = vi.spyOn(console, 'error').mockImplementation(() => { })
         install(context)

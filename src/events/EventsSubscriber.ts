@@ -1,7 +1,7 @@
-import { MessengerSubscriber } from '../services/messengerProvider'
+import MessengerSubscriber from '../services/MessengerSubscriber'
 import EventSubscription from './EventsSubscription';
-import type { Event, EventSubscription as EventSubscriptionInterface, StoreEvent, StoreEventConstructorOptions } from '../types/events';
-import type Messenger from '../services/messenger'
+import type { EventSubscription as EventSubscriptionInterface, StoreEvent, StoreEventConstructorOptions } from '../types/events';
+import type Messenger from '../services/Messenger'
 import type { MessengerSubscriber as MessengerSubscriberInterface } from '../types/messenger';
 
 
@@ -12,18 +12,22 @@ import type { MessengerSubscriber as MessengerSubscriberInterface } from '../typ
 export default class EventsSubscriber extends MessengerSubscriber implements MessengerSubscriberInterface {
     private _subscriptions: EventSubscriptionInterface[] = [];
     private _subscriptionsToConsume: EventSubscriptionInterface[] = [];
+    private _channels = new Map<string | undefined, Set<string | undefined>>();
+    private _active = true;
 
 
     constructor(
         messenger: Messenger,
         id: string
     ) {
-        super(messenger, 'events', id)
+        super(messenger, id)
     }
 
 
     set subscriptions(subscriptions: EventSubscriptionInterface[]) {
-        this._subscriptions = subscriptions;
+        this.clear();
+        this._subscriptions = [...subscriptions];
+        this._subscriptions.forEach(subscription => this.register(subscription));
     }
 
 
@@ -37,6 +41,7 @@ export default class EventsSubscriber extends MessengerSubscriber implements Mes
         try {
             const subscription = new EventSubscription(eventName, consumer, options);
             this._subscriptions.push(subscription);
+            this.register(subscription);
         } catch (error) {
             console.error('[EventsSubscriber] Error adding subscription:', error);
         }
@@ -46,8 +51,32 @@ export default class EventsSubscriber extends MessengerSubscriber implements Mes
      * Clears all subscriptions.
      */
     override clear(): void {
+        this._channels.forEach((scopes, channel) => {
+            scopes.forEach(scope => this.messenger.removeSubscriber(channel, this, scope));
+        });
+        this._channels.clear();
         this._subscriptions = [];
         this._subscriptionsToConsume = [];
+    }
+
+    override unsubscribe(): void {
+        this._active = false;
+        super.unsubscribe();
+    }
+
+    private register(subscription: EventSubscriptionInterface): void {
+        if (!this._active) return;
+        const channel = subscription.name;
+        const scope = subscription.instanceId || undefined;
+        let scopes = this._channels.get(channel);
+        if (!scopes) {
+            scopes = new Set();
+            this._channels.set(channel, scopes);
+        }
+        if (!scopes.has(scope)) {
+            scopes.add(scope);
+            this.subscribe(channel, scope);
+        }
     }
 
     /**

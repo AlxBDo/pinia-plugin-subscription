@@ -1,12 +1,11 @@
-import { MessengerEmitter } from '../services/messengerProvider'
-import type Messenger from '../services/messenger'
+import MessengerEmitter from '../services/MessengerEmitter'
+import type { StoreEvent } from '../types/events'
 
 /**
- * Abstract class for emitting events.
- * Manages event subscribers and provides methods to emit events to them.
+ * Emits events through the messenger.
  */
 export default class EventsEmitter extends MessengerEmitter {
-    constructor(messenger: Messenger) {
-        super(messenger, 'events')
+    emitEvent(event: StoreEvent): void {
+        super.emit(event.name, event, event.instanceId)
     }
 }

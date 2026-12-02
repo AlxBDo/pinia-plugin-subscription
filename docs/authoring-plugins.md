@@ -6,6 +6,9 @@ Guide for **plugin authors** building their own pinia plugin on top of
 If you only want to **use** compatible plugins in an application, read
 [Using compatible plugins](using-plugins.md) instead.
 
+Upgrading a subscriber from 0.2.1? See the
+[migration guide](migration-0.2.1-to-1.0.0.md).
+
 > **Documentation convention:** JavaScript examples come first and are
 > complete and runnable as-is. TypeScript versions follow, adding type
 > annotations and generics. Types are always optional at runtime — they only
@@ -94,7 +97,7 @@ pinia.use(createPlugin([myStoreSubscriber]))
 | Member | Type | Description |
 | --- | --- | --- |
 | `name` (required) | `string` | Unique plugin name. |
-| `invoke` (required) | `(context: PiniaPluginContext) => boolean` | Called when a store is registered. Return `false` to skip the store. |
+| `invoke` (required) | `(context: PiniaPluginContext, options?: PluginOptions) => boolean` | Called when a store is registered. The optional options contain `createTracer` and `eventsRegistry`. Return `false` to skip the store. |
 | `execution` | `PluginExecutionOptions` | Where/when the subscriber runs — see [Execution policy & SSR](#execution-policy--ssr). |
 | `hydrationScheduler` | `(run: () => void) => void` | Custom scheduler used when hydration is deferred. |
 | `hydrate` | `(context) => void \| Promise<void>` | SSR-safe initialization hook; guaranteed to run before `afterHydration`. |
@@ -153,6 +156,8 @@ disposing a store does not itself cancel an already-running hydration hook.
 import { EnhancedStore, StoreSubscriber } from 'pinia-plugin-subscription/helpers'
 
 class MyPlugin extends EnhancedStore {
+  static _requiredKeysValidation = false
+
   constructor(store, options) {
     super(store, options)
     this.doSomething()
@@ -167,12 +172,15 @@ class MyPluginSubscriber extends StoreSubscriber {
   _name = 'my-plugin'
 
   constructor() {
-    super((store, options) => new MyPlugin(store, options))
+    super(MyPlugin.customizeStore.bind(MyPlugin))
   }
 }
 
 export const myStoreSubscriber = new MyPluginSubscriber()
 ```
+
+As with the TypeScript example below, this factory requires `storeOptions`
+and performs the initialization and disposal setup described below.
 
 ### TypeScript
 
@@ -206,12 +214,13 @@ class MyPluginSubscriber extends StoreSubscriber<MyPlugin> {
 export const myStoreSubscriber = new MyPluginSubscriber()
 ```
 
-> **Important contract:** `EnhancedStore.customizeStore()` only creates an instance
-> when the store defines `storeOptions` **and** every key listed in the
-> static `_requiredKeys` is present in those options. When no instance is
-> created, `invoke()` returns `false` and the store is skipped by your
-> plugin. Declare `_requiredKeys = []` to accept every store that defines
-> `storeOptions`.
+> **Important contract:** `EnhancedStore.customizeStore()` only creates an
+> instance when the store defines `storeOptions` and the required-key check
+> passes. By default, `_requiredKeys` must be nonempty and every listed
+> option must be truthy. Set `_requiredKeysValidation = 'some'` to accept any
+> truthy listed key, or `false` to accept every store that defines
+> `storeOptions`. When no instance is created, `invoke()` returns `false` and
+> the store is skipped.
 
 ## The `EnhancedStore` base class
 
@@ -499,8 +508,6 @@ Factory returning a plain-object subscriber `{ name, invoke, ...optionalProps }`
 
 ### Store event registration
 
-`PluginSubscriberWithoutInstance` has been removed. Use a plain-object
-subscriber or extend `StoreSubscriber` with an `EnhancedStore` wrapper instead.
 `createPlugin()` passes a shared event registry to the subscriber and its
 `EnhancedStore`. An `EnhancedStore` subclass can register callbacks with the protected
 `addEventSubscription(eventName, consumer, options?)` method. Its subscriptions
@@ -552,19 +559,10 @@ class ActionObserver extends EnhancedStore {
 As with other `EnhancedStore` subclasses, install it using `customizeStore()` and
 provide `storeOptions` in the store's options.
 
-### Migrating subscribers from `main`
+### Migrating from 0.2.1
 
-- Class-based subscribers define `_name` and pass only the store factory to
-  `super()`, instead of passing the name and factory.
-- `invoke(context, createTracer)` now receives
-  `invoke(context, { createTracer, eventsRegistry })`; update custom `invoke`
-  implementations that use its second argument.
-- `resetStoreCallback` is no longer collected by the orchestrator. Install
-  `pinia-plugin-state-snapshots` and register callbacks with `$onResetStore()`
-  when its reset wrapper is enabled. Those callbacks now run **after** state
-  restoration, rather than before it.
-- Replace `subscriber.storeInstance` with
-  `subscriber.getStoreInstance(context.store)` in lifecycle hooks.
+See the [migration guide](migration-0.2.1-to-1.0.0.md#migrating-class-based-subscribers)
+for class-based subscribers, plain objects, reset callbacks and import changes.
 
 `createPlugin()` accepts hydration options directly. Set shared execution and
 scheduling defaults for its subscribers, or use `subscriberExecution` to

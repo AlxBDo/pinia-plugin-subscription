@@ -1,3 +1,3 @@
-export { StateSnapshotsSubscriber } from './plugin/state-snapshots-subscriber'
+export { StateSnapshotsSubscriber } from './plugin/StateSnapshotsSubscriber'
 
 export type * from './types'

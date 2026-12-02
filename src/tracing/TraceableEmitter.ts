@@ -49,7 +49,7 @@ export default abstract class TraceableEmitter {
             return
         }
 
-        this._eventsRegistry?.emitter?.emit(new StoreEvent(event, {
+        this._eventsRegistry?.emitter?.emitEvent(new StoreEvent(event, {
             payload,
             source: this.name,
             scope: store.$id,

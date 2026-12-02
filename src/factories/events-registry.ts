@@ -1,7 +1,7 @@
 import { createEventsSubscriber } from './events-subscriber'
 import { createMessengerRegistry } from './messenger-registry'
 import EventsEmitter from '../events/EventsEmitter'
-import Messenger from '../services/messenger'
+import Messenger from '../services/Messenger'
 import { generateUniqueId } from '../utils/id'
 import StoresEventsSubscriptionsRegistry from '../events/StoresEventsSubscriptionsRegistry'
 import type EventSubscriber from '../events/EventsSubscriber'
@@ -15,7 +15,6 @@ export function createEventsRegistry(): {
 } {
     return {
         ...createMessengerRegistry(
-            'events',
             (messenger: Messenger) => (
                 id: string, eventSubscriptions?: unknown[]
             ) => createEventsSubscriber(

@@ -16,7 +16,7 @@ describe('event delivery', () => {
         registry.createSubscriber('last').addSubscription('changed', last)
         const event = new StoreEvent('changed', { payload: () => ({ value: 42 }) })
 
-        expect(() => registry.emitter.emit(event)).not.toThrow()
+        expect(() => registry.emitter.emitEvent(event)).not.toThrow()
         expect(last).toHaveBeenCalledWith(event)
         expect(log).toHaveBeenCalledTimes(2)
         expect(log).toHaveBeenNthCalledWith(1, '[EventSubscription] Error consuming event:', firstError)
@@ -34,7 +34,7 @@ describe('event delivery', () => {
         const event = new StoreEvent('changed', { payload })
 
         expect(payload).not.toHaveBeenCalled()
-        expect(() => registry.emitter.emit(event)).not.toThrow()
+        expect(() => registry.emitter.emitEvent(event)).not.toThrow()
         expect(second).toHaveBeenCalledWith({ value: 42 })
         expect(log).toHaveBeenCalledWith('[EventSubscription] Error consuming event:', failure)
     })
@@ -47,7 +47,7 @@ describe('event delivery', () => {
         registry.createSubscriber('async').addSubscription('changed', async () => { throw failure })
         registry.createSubscriber('next').addSubscription('changed', next)
 
-        expect(() => registry.emitter.emit(new StoreEvent('changed'))).not.toThrow()
+        expect(() => registry.emitter.emitEvent(new StoreEvent('changed'))).not.toThrow()
         expect(next).toHaveBeenCalledOnce()
         await vi.waitFor(() => {
             expect(log).toHaveBeenCalledWith('[EventSubscription] Error consuming event:', failure)

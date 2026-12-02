@@ -1,5 +1,5 @@
 import EventsSubscriber from '../events/EventsSubscriber';
-import type Messenger from '../services/messenger'
+import type Messenger from '../services/Messenger'
 import type { EventSubscription as EventSubscription } from '../types/events';
 
 
