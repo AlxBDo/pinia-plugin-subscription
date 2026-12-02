@@ -1,8 +1,6 @@
 import Messenger from './Messenger'
 import type {
-    MessengerEmitter as MessengerEmitterInterface,
-    MessengerProvider as MessengerProviderInterface,
-    MessengerSubscriber as MessengerSubscriberInterface
+    MessengerProvider as MessengerProviderInterface
 } from '../types/messenger'
 
 /**
@@ -17,70 +15,4 @@ export default abstract class MessengerProvider implements MessengerProviderInte
     constructor(
         private readonly _messenger: Messenger
     ) { }
-}
-
-export class MessengerEmitter extends MessengerProvider implements MessengerEmitterInterface {
-    /**
-     * Emits an event to all subscribers.
-     * @param payload The payload to emit.
-     */
-    emit(channel: string, payload: unknown, scope?: string): void {
-        this.messenger.send(channel, payload, scope)
-    }
-}
-
-
-/**
- * Abstract class for subscribing to messenger events.
- * Manages subscriptions and provides a method to receive payloads.
- */
-export abstract class MessengerSubscriber extends MessengerProvider implements MessengerSubscriberInterface {
-    get id(): string {
-        return this._id;
-    }
-
-
-    constructor(
-        messenger: Messenger,
-        private readonly _id: string
-    ) {
-        super(messenger)
-        this.messenger.registerSubscriber(this)
-    }
-
-    /**
-     * overide this method to clear subscriptions
-     */
-    clear(): void {
-        return
-    }
-
-    protected abstract consume(payload: unknown): void;
-
-    protected abstract isCustomer(payload: unknown): boolean;
-
-    /**
-     * Receives a payload and processes it if there are matching subscriptions.
-     * @param payload The payload to receive.
-     */
-    receive(payload: unknown): void {
-        if (this.isCustomer(payload)) {
-            this.consume(payload);
-        }
-    }
-
-    protected subscribe(channel: string | undefined, scope?: string): void {
-        this.messenger.addSubscriber(channel, this, scope);
-    }
-
-    /**
-     * Unsubscribes from the messenger channel.
-     */
-    unsubscribe(): void {
-        try {
-            this.clear();
-        } catch (error) {
-            console.error('[MessengerSubscriber] Error unsubscribing:', error);
-        }
-    }
 }

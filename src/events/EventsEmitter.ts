@@ -1,4 +1,4 @@
-import { MessengerEmitter } from '../services/messengerProvider'
+import MessengerEmitter from '../services/MessengerEmitter'
 import type { StoreEvent } from '../types/events'
 
 /**

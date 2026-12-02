@@ -1,4 +1,4 @@
-import { MessengerSubscriber } from '../services/messengerProvider'
+import MessengerSubscriber from '../services/MessengerSubscriber'
 import EventSubscription from './EventsSubscription';
 import type { EventSubscription as EventSubscriptionInterface, StoreEvent, StoreEventConstructorOptions } from '../types/events';
 import type Messenger from '../services/Messenger'

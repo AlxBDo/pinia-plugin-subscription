@@ -2,12 +2,12 @@ import { describe, it } from 'vitest'
 import EventsEmitter from '../events/EventsEmitter'
 import { createEventsSubscriber } from '../factories/events-subscriber'
 import { createMessengerRegistry } from '../factories/messenger-registry'
-import MessengerProvider from '../services/messengerProvider'
+import MessengerProvider from '../services/MessengerProvider'
 import type { StoreEvent } from '../types/events'
 
-class ProviderWithoutEmit extends MessengerProvider {}
+class ProviderWithoutEmit extends MessengerProvider { }
 class ProviderWithIncompatibleEmit extends MessengerProvider {
-    emit(_event: StoreEvent): void {}
+    emit(_event: StoreEvent): void { }
 }
 
 describe('messenger registry emitter contract', () => {
