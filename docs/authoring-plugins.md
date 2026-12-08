@@ -565,6 +565,8 @@ provide `storeOptions` in the store's options.
 See the [migration guide](migration-0.2.1-to-1.0.0.md#migrating-class-based-subscribers)
 for class-based subscribers, plain objects, reset callbacks and import changes.
 
+### Configuring hydration defaults
+
 `createPlugin()` accepts hydration options directly. Set shared execution and
 scheduling defaults for its subscribers, or use `subscriberExecution` to
 configure execution by subscriber name:
@@ -583,63 +585,6 @@ pinia.use(createPlugin([persistedStateSubscriber], {
   }
 }))
 ```
-
-### SSR / Nuxt hydration control
-
-The source of truth for hydration policy stays on the subscriber itself. For example, a client-only plugin should declare its execution directly:
-
-```typescript
-export const persistedStateSubscriber: StoreSubscriberInterface = {
-  name: 'persisted-state',
-  execution: {
-    environment: 'client',
-    hydration: 'defer',
-  },
-  hydrationScheduler: (run) => {
-    nextTick(() => run())
-  },
-  invoke: (context) => {
-    // ...
-    return true
-  }
-}
-```
-
-Available execution options:
-
-- `environment: 'both' | 'client' | 'server'` — controls where the subscriber is allowed to run.
-- `hydration: 'immediate' | 'defer'` — on the client, `defer` schedules execution after hydration.
-- `hydrationScheduler` can be provided on a subscriber or through `createPlugin()` options to override execution timing when needed.
-
-See [SSR / Nuxt best practices](#ssr--nuxt-best-practices) for guidance on matching the runtime policy to the app lifecycle.
-
-## Execution policy recap
-
-The example above shows the recommended pattern for SSR / Nuxt-safe plugins:
-
-- `execution.environment` restricts the subscriber to `'both'`, `'client'`, or `'server'`
-- `execution.hydration` is `'immediate'` by default and can be set to `'defer'` when the plugin must wait for client hydration
-- `hydrationScheduler` lets you override the runtime scheduling behavior, for example with Nuxt/Vue `nextTick()`
-- `hydrate()` / `afterHydration()` are optional lifecycle hooks for browser-only initialization and post-hydration work; they help keep SSR-sensitive logic out of constructors
-
-## The `EnhancedStore` Class — Summary
-
-The `EnhancedStore` class (see [src/enhanced-store/EnhancedStore.ts](../src/enhanced-store/EnhancedStore.ts)) is a wrapper around a `PiniaStore` providing:
-
-- **Properties:** `options`, `state`, `store`.
-- **Useful methods:**
-  - `addToState(name, value?)` — adds a property to store state and exposes it as a `Ref` when appropriate.
-  - `addSubscription(pluginName, subscription)` — registers a plugin-specific subscription function.
-  - `getSubscriptions()` — returns registered subscriptions.
-  - `storeSubscribe` (getter/setter) — factory for `store.$subscribe` ({ store, callback }).
-  - `onAction` (getter/setter) — factory for `onAction` ({ store, callback }).
-  - `static customizeStore(store, options)` — recommended factory for class instantiation.
-  - Protected `trace(label, scope?, payload?, namespace?)` — emits a structured trace event, scoped to the store by default when its tracer is configured.
-  - Protected `traceError(label, error, scope?, payload?, namespace?)` — emits an error event, or reports it with `console.error` when no tracer is configured.
-  - Helpers: `stateHas()`, `storeHas()`, `getValue()`.
-
-`EnhancedStore`, `StoreSubscriber` and `PluginOrchestrator` share
-protected tracing and store-event emission helpers.
 
 ## Testing
 

@@ -9,6 +9,8 @@ class CustomStore extends EnhancedStore {
 }
 
 class Subscriber extends StoreSubscriber<CustomStore> {
+    protected _name: string = 'Subscriber'
+
     constructor() {
         super(CustomStore)
     }
