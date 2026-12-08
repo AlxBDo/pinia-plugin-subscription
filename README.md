@@ -14,35 +14,6 @@ by the optional state-snapshots subscriber.
 If a snapshot cannot be created, the state-snapshots subscriber logs the error
 and lets the action run without that rollback snapshot.
 
-## Tested & maintained
-
-The package is fully tested with [Vitest](https://vitest.dev/): runtime behavior, type-level contracts (`*.test-d.ts`) and performance regressions are covered, and coverage reports are available in `coverage/`. The full test suite and the build run on every push and pull request through [GitHub Actions](.github/workflows/ci.yml).
-
-## Trust & supply chain
-
-This package is **open source (MIT)** and developed in a [public repository](https://github.com/AlxBDo/pinia-plugin-subscription). You can read, audit, fork and self-host the code at any time — no vendor lock-in, no service-continuity risk.
-
-Development follows these practices:
-
-- **No direct pushes to `main`** — every change lands through a reviewed pull request (branch protection enforced).
-- **Commits are GPG-signed** and verified on GitHub.
-- **Tests and build gate every merge** — a pull request cannot merge with a failing CI run.
-- **npm releases ship with provenance** — each published package is built and signed on GitHub Actions and cryptographically linked to the exact commit and CI run that built it ([example transparency log entry](https://search.sigstore.dev/?logIndex=2811656622)), so you can verify what you install.
-- **Security issues are handled privately** — see [SECURITY.md](SECURITY.md) for the reporting process.
-
-## Documentation
-
-The package serves two audiences:
-
-| You want to… | Guide |
-| --- | --- |
-| Use a compatible plugin (e.g. `pinia-plugin-extending-store`, `pinia-plugin-persist-state`, `pinia-plugin-state-snapshots`) or built-in store features (`defineAStore`, `$reset`) | [Using compatible plugins](docs/using-plugins.md) |
-| Build your own pinia plugin on top of `pinia-plugin-subscription` (API reference, `EnhancedStore` class, import subpaths, development and testing) | [Plugin authoring guide](docs/authoring-plugins.md) |
-| Upgrade from 0.2.1 to 1.0.0 | [Migration guide](docs/migration-0.2.1-to-1.0.0.md) |
-| Debug stores and plugins with structured trace events | [Tracing](packages/devtools/docs/tracing.md) |
-
-A runnable example lives in [`demo/`](demo/) (`npm run dev` for SPA mode or `npm run dev:ssr` for Vite SSR). The SSR example hydrates **one store from two environments**: a server-only subscriber loads request data (awaited before rendering and serializing Pinia state) and a client-only, deferred subscriber fills browser data after hydration, with a visual timeline; see the [reference implementation](docs/authoring-plugins.md#reference-implementation). Plugins built on this package are discoverable through the [`pinia-plugin-subscription` GitHub topic](https://github.com/topics/pinia-plugin-subscription).
-
 ## Installation
 
 ```bash
@@ -125,6 +96,35 @@ pinia.use(createPlugin(subscribers, { tracerHandler: registry.tracerHandler }))
 ```
 
 See the [Tracing documentation](packages/devtools/docs/tracing.md) for filtering, redaction, production safety, event shape and error reporting. Plugin authors only need the `Tracer` and `TracerHandler` types from `pinia-plugin-subscription/types`, and `createTracer` / `this.trace()` to emit events.
+
+## Documentation
+
+The package serves two audiences:
+
+| You want to… | Guide |
+| --- | --- |
+| Use a compatible plugin (e.g. `pinia-plugin-extending-store`, `pinia-plugin-persist-state`, `pinia-plugin-state-snapshots`) or built-in store features (`defineAStore`, `$reset`) | [Using compatible plugins](docs/using-plugins.md) |
+| Build your own pinia plugin on top of `pinia-plugin-subscription` (API reference, `EnhancedStore` class, import subpaths, development and testing) | [Plugin authoring guide](docs/authoring-plugins.md) |
+| Upgrade from 0.2.1 to 1.0.0 | [Migration guide](docs/migration-0.2.1-to-1.0.0.md) |
+| Debug stores and plugins with structured trace events | [Tracing](packages/devtools/docs/tracing.md) |
+
+A runnable example lives in [`demo/`](demo/) (`npm run dev` for SPA mode or `npm run dev:ssr` for Vite SSR). The SSR example hydrates **one store from two environments**: a server-only subscriber loads request data (awaited before rendering and serializing Pinia state) and a client-only, deferred subscriber fills browser data after hydration, with a visual timeline; see the [reference implementation](docs/authoring-plugins.md#reference-implementation). Plugins built on this package are discoverable through the [`pinia-plugin-subscription` GitHub topic](https://github.com/topics/pinia-plugin-subscription).
+
+## Tested & maintained
+
+The package is fully tested with [Vitest](https://vitest.dev/): runtime behavior, type-level contracts (`*.test-d.ts`) and performance regressions are covered, and coverage reports are available in `coverage/`. The full test suite and the build run on every push and pull request through [GitHub Actions](.github/workflows/ci.yml).
+
+## Trust & supply chain
+
+This package is **open source (MIT)** and developed in a [public repository](https://github.com/AlxBDo/pinia-plugin-subscription). You can read, audit, fork and self-host the code at any time — no vendor lock-in, no service-continuity risk.
+
+Development follows these practices:
+
+- **No direct pushes to `main`** — every change lands through a reviewed pull request (branch protection enforced).
+- **Commits are GPG-signed** and verified on GitHub.
+- **Tests and build gate every merge** — a pull request cannot merge with a failing CI run.
+- **npm releases ship with provenance** — each published package is built and signed on GitHub Actions and cryptographically linked to the exact commit and CI run that built it ([example transparency log entry](https://search.sigstore.dev/?logIndex=2811656622)), so you can verify what you install.
+- **Security issues are handled privately** — see [SECURITY.md](SECURITY.md) for the reporting process.
 
 ## License
 

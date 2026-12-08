@@ -5,10 +5,6 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
-
-### Changed
-- Route store events by event name and store instance instead of visiting unrelated subscribers.
 
 ## [1.0.0]
 
@@ -30,6 +26,7 @@ from 0.2.1, including examples for applications and subscriber authors.
 - **Breaking:** subscriber `invoke()` receives an optional options object containing `createTracer` and `eventsRegistry` instead of a debug boolean; `hydrate()` and `afterHydration()` no longer receive that boolean.
 - **Breaking:** reset wrapping, reset callbacks, rollback and their types move from the core to `pinia-plugin-state-snapshots`. Register its subscriber and opt in per store or globally. Replace `resetStoreCallback` with `$onResetStore()` or `onReset`; callbacks run after restoration.
 - **Breaking:** replace debug name arrays, custom consoles and `debugLog()` / `logError()` with tracing. The core only emits events when a `tracerHandler` is configured; listeners control output and unmatched errors are reported to `console.error`.
+- Route store events by event name and store instance instead of visiting unrelated subscribers.
 - Subscribers are ordered by `execution.order` (default `9`; equal priorities retain declaration order). Deferred subscribers still run according to their hydration policy.
 - `storeOnActionSubscription` receives the Pinia plugin context. Mutation callbacks share one `$subscribe` hook per store, with errors isolated. Action and mutation callback rejections are reported.
 - `defineAStoreCtx()` types inferred enhanced-store extensions as `unknown`; specify a type through generics or `getEnhancedStore<T>()`.
