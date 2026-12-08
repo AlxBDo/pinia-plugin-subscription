@@ -52,6 +52,28 @@ describe('StoreSubscriber (abstract)', () => {
         expect(subscriber.getStoreInstance(skipped.store)).toBeUndefined()
     })
 
+    it('accepts an EnhancedStore subclass and creates its instance', () => {
+        class CustomStore extends EnhancedStore {
+            protected static override _requiredKeysValidation = false
+
+            getCustomValue() {
+                return 'custom'
+            }
+        }
+        class Subscriber extends StoreSubscriber<CustomStore> {
+            protected _name = 'custom'
+            constructor() { super(CustomStore) }
+        }
+
+        const subscriber = new Subscriber()
+        const context = createContext({ $id: 'custom', $state: {} })
+        context.options = { storeOptions: {} }
+
+        expect(subscriber.invoke(context)).toBe(true)
+        expect(subscriber.getStoreInstance(context.store)).toBeInstanceOf(CustomStore)
+        expect(subscriber.getStoreInstance(context.store)?.getCustomValue()).toBe('custom')
+    })
+
     it('keeps concurrent hydration and afterHydration scoped to each store', async () => {
         function gate() {
             let release!: () => void

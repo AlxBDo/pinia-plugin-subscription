@@ -112,8 +112,9 @@ All members except `name` and `invoke` are optional.
 ## The `StoreSubscriber` abstract class
 
 For class-based plugins, extend `StoreSubscriber<Instance>`. The subscriber
-creates the instance through a factory — conventionally
-`MyPlugin.customizeStore.bind(MyPlugin)`.
+creates the instance through the `EnhancedStore` subclass's static
+`customizeStore()` method. Pass the subclass itself to `super()`; factory
+functions returning an instance or `undefined` are also supported.
 
 ### Type parameter (TypeScript only)
 
@@ -172,7 +173,7 @@ class MyPluginSubscriber extends StoreSubscriber {
   _name = 'my-plugin'
 
   constructor() {
-    super(MyPlugin.customizeStore.bind(MyPlugin))
+    super(MyPlugin)
   }
 }
 
@@ -207,7 +208,7 @@ class MyPluginSubscriber extends StoreSubscriber<MyPlugin> {
   protected _name = 'my-plugin'
 
   constructor() {
-    super(MyPlugin.customizeStore.bind(MyPlugin))
+    super(MyPlugin)
   }
 }
 
@@ -322,7 +323,7 @@ class ExtendingStoreSubscriber extends StoreSubscriber<StoreExtension> {
   protected _name = 'extendsPiniaStore'
 
   constructor() {
-    super(StoreExtension.customizeStore.bind(StoreExtension))
+    super(StoreExtension)
 
     // Controls when this subscriber may run and whether it should wait
     // for hydration on the client.

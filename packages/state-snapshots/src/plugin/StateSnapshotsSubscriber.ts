@@ -15,9 +15,7 @@ export class StateSnapshotsSubscriberClass extends StoreSubscriber<StateSnapshot
 
 
     constructor() {
-        super(
-            StateSnapshots.customizeStore.bind(StateSnapshots)
-        )
+        super(StateSnapshots)
         this.execution = { order: 0 }
     }
 

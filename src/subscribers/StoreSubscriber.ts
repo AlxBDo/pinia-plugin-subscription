@@ -14,7 +14,12 @@ import type {
 import type { Tracer } from "../types/trace";
 
 
-type CreateInstance<Instance = EnhancedStore> = (store: PiniaStore, options: EnhancedStoreOptions) => Instance | undefined
+type StoreConstructor<Instance extends EnhancedStore> = typeof EnhancedStore & {
+    prototype: Instance
+}
+type CreateInstance<Instance extends EnhancedStore> =
+    | StoreConstructor<Instance>
+    | ((store: PiniaPluginContext['store'], options: EnhancedStoreOptions) => Instance | undefined)
 
 
 /**
@@ -119,12 +124,16 @@ export default abstract class PluginSubscriber<Instance extends EnhancedStore> e
     public invoke({ store, options }: PiniaPluginContext, pluginOptions?: PluginOptions): boolean {
         this._tracer = pluginOptions?.createTracer ? pluginOptions.createTracer(this.name) : undefined
         this._eventsRegistry = pluginOptions?.eventsRegistry
-        const instance = this._createInstance(store, {
+
+        const optionsWithPlugin: EnhancedStoreOptions = {
             ...options,
             ...this.pluginOptions,
             createTracer: this._tracer ? (() => (this._tracer as Tracer)) : undefined,
             eventsRegistry: this._eventsRegistry
-        })
+        }
+        const instance = 'customizeStore' in this._createInstance
+            ? this._createInstance.customizeStore<Instance>(store, optionsWithPlugin)
+            : this._createInstance(store, optionsWithPlugin)
 
         if (!instance) {
             this._storeInstances.delete(store)

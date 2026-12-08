@@ -123,7 +123,6 @@ returned object):
 ```js
 import { ref } from 'vue'
 import { defineAStore } from 'pinia-plugin-subscription'
-import 'pinia-plugin-state-snapshots'
 
 export const useCounterStore = defineAStore('counter', () => {
   const count = ref(0)

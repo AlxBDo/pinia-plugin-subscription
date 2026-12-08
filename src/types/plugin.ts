@@ -1,5 +1,6 @@
-import type { EventRegistry } from "./events"
 import type { PiniaPluginContext, StateTree, Store, SubscriptionCallbackMutation } from "pinia"
+import type EnhancedStore from "../enhanced-store/EnhancedStore"
+import type { EventRegistry } from "./events"
 import type { StoreOptions } from "./store"
 import type { Tracer, TracerHandler } from "./trace"
 

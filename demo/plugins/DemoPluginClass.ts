@@ -6,9 +6,7 @@ class DemoStoreSubscriber extends StoreSubscriber<DemoStore> {
     protected _name: string = 'DemoStoreSubscriber'
 
     constructor() {
-        super(
-            DemoStore.customizeStore.bind(DemoStore)
-        )
+        super(DemoStore)
     }
 }
 

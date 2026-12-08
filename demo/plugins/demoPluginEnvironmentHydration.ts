@@ -16,7 +16,7 @@ class ServerVisitorSubscriber extends StoreSubscriber<VisitorEnvironmentStore> {
     readonly ready: Promise<void>
 
     constructor(loadData: () => Promise<VisitorServerData>) {
-        super(createVisitorStore)
+        super(VisitorEnvironmentStore)
         this._loadData = loadData
         this.execution = { environment: 'server' }
         this.ready = new Promise<void>((resolve, reject) => {
