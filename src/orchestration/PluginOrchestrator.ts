@@ -35,7 +35,7 @@ export default class PluginOrchestrator extends TraceableEmitter {
     private _subscriptions: PluginSubscriptions[] = []
 
     set subscribers(subscribers: StoreSubscriberInterface[]) {
-        this._subscribers = subscribers
+        this.initializeSubscribers(subscribers)
     }
 
     get subscriptions(): PluginSubscriptions[] | undefined {
@@ -50,20 +50,7 @@ export default class PluginOrchestrator extends TraceableEmitter {
     ) {
         super({ prefixLabelWithName: true })
         this._options = options
-        this._subscribers = subscribers.sort((a, b) => {
-            if (typeof a?.execution === 'undefined') {
-                a.execution = { order: 9 }
-            } else if (a.execution && typeof a.execution?.order === 'undefined') {
-                a.execution.order = 9
-            }
-            if (typeof b?.execution === 'undefined') {
-                b.execution = { order: 9 }
-            } else if (b.execution && typeof b.execution?.order === 'undefined') {
-                b.execution.order = 9
-            }
-
-            return (a.execution.order ?? 0) - (b.execution?.order ?? 0)
-        })
+        this.subscribers = subscribers
 
         const reporter = {
             trace: (...args: Parameters<TraceableEmitter['trace']>) => this.trace(...args),
@@ -155,6 +142,19 @@ export default class PluginOrchestrator extends TraceableEmitter {
                 subscriber: subscriber.name,
             }))
         }
+    }
+
+    private initializeSubscribers(subscribers: StoreSubscriberInterface[]) {
+        this._subscribers = subscribers.sort((a, b) => {
+            const aOrder = this._options?.subscriberExecution?.[a.name]?.order
+                ?? a?.execution?.order
+                ?? 9
+            const bOrder = this._options?.subscriberExecution?.[b.name]?.order
+                ?? b?.execution?.order
+                ?? 9
+
+            return aOrder - bOrder
+        })
     }
 
     private initializeTracer() {

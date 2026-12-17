@@ -1,15 +1,10 @@
-import { StoreSubscriber } from 'pinia-plugin-subscription/helpers'
+import { EnhancedStoreSubscriber } from 'pinia-plugin-subscription/helpers'
 import DemoStore from '../core/DemoStore'
 
 
-class DemoStoreSubscriber extends StoreSubscriber<DemoStore> {
-    protected _name: string = 'DemoStoreSubscriber'
-
-    constructor() {
-        super(DemoStore)
-    }
-}
-
-export function createDemoPluginClass(): DemoStoreSubscriber {
-    return new DemoStoreSubscriber()
+export function createDemoPluginClass(): EnhancedStoreSubscriber<DemoStore> {
+    return new EnhancedStoreSubscriber<DemoStore>(
+        'DemoStoreSubscriber',
+        DemoStore
+    )
 }
