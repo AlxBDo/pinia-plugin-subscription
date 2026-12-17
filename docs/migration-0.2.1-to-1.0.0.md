@@ -331,7 +331,7 @@ For shared store events introduced during the 1.0 development cycle,
 consumers receive an event object with a lazy `payload()` rather than
 positional action arguments. Event subscriber errors are reported rather than
 propagated; asynchronous consumers are not awaited. See
-[store event registration](authoring-plugins.md#store-event-registration)
+[store event registration](events-and-tracing.md#store-event-subscriptions)
 for payloads and lifecycle details.
 
 ## Enhanced store setup contexts

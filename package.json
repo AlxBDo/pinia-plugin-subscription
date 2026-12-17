@@ -97,7 +97,7 @@
     "@vue/tsconfig": "^0.8.1",
     "jsdom": "^30.1.3",
     "pinia": "^3.0.2",
-    "pinia-plugin-extending-store": "^0.1.6-beta.2",
+    "pinia-plugin-extending-store": "^0.1.7",
     "typescript": "~5.9.3",
     "vite": "^7.2.4",
     "vitest": "^4.0.15",

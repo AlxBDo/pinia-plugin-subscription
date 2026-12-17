@@ -4,8 +4,6 @@ import EnhancedExample from './components/EnhancedExample.vue'
 import HydrationEnvironmentExample from './components/HydrationEnvironmentExample.vue'
 import Header from './components/header/Header.vue'
 
-// `experiment` folders are git-ignored: the glob is simply empty when they are absent.
-// Never import them statically from tracked files, or clones without them will not build.
 const experiments = Object.values(
   import.meta.glob('./components/experiment/ExperimentIndex.vue', { eager: true, import: 'default' })
 )

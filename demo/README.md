@@ -11,10 +11,10 @@ Both modes resolve the subscription, devtools and state-snapshots packages to th
 
 | Use case | Files | Documentation |
 | --- | --- | --- |
-| Class-based plugin (`StoreSubscriber` + `EnhancedStore`) | `plugins/DemoPluginClass.ts`, `core/DemoStore.ts` | [Authoring plugins](../docs/authoring-plugins.md) |
-| Plain-object plugin (`createPluginSubscriber`) | `plugins/demoPluginObject.ts` | [Authoring plugins](../docs/authoring-plugins.md#your-first-subscriber-a-plain-object) |
-| Environment-aware hydration (server + browser on one store) | `plugins/demoPluginEnvironmentHydration.ts`, `core/VisitorEnvironmentStore.ts`, `stores/visitor-environment.ts`, `components/HydrationEnvironmentExample.vue`, `entry-server.ts` | [Execution policy & SSR](../docs/authoring-plugins.md#execution-policy--ssr) |
-| Typed plugin options | `types/plugin.ts` | [Authoring plugins](../docs/authoring-plugins.md) |
+| Class-based plugin (`EnhancedStoreSubscriber` + `EnhancedStore`) | `plugins/DemoPluginClass.ts`, `core/DemoStore.ts` | [Enhanced store subscriber](../docs/enhanced-store-subscriber.md) |
+| Plain-object plugin (`createPluginSubscriber`) | `plugins/demoPluginObject.ts` | [Create a subscriber](../docs/create-plugin-subscriber.md) |
+| Environment-aware hydration (server + browser on one store) | `plugins/demoPluginEnvironmentHydration.ts`, `core/VisitorEnvironmentStore.ts`, `stores/visitor-environment.ts`, `components/HydrationEnvironmentExample.vue`, `entry-server.ts` | [Subscriber execution and hydration](../docs/subscriber-lifecycle.md) |
+| Typed plugin options | `types/plugin.ts` | [Enhanced store subscriber](../docs/enhanced-store-subscriber.md#type-per-store-options) |
 | State rollback (`rollbackAfterFailure`, `$rollbackAfterFailure`) | `stores/rollback-snapshot.ts`, `components/Example.vue` | [Using plugins](../docs/using-plugins.md#state-rollback-on-action-failure) |
 | Plugin-enhanced store (`defineAStoreCtx`) | `stores/enhanced-store.ts`, `components/EnhancedExample.vue` | [Using plugins](../docs/using-plugins.md#using-plugin-added-features-at-definition-time-defineastorectx) |
 | Registration and tracing | `app.ts` | [Tracing](../packages/devtools/docs/tracing.md) |

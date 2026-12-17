@@ -76,7 +76,7 @@ Async subscribers are not awaited.
 Class-based subscribers define a unique `_name`; their `EnhancedStore` wrappers can
 register event callbacks through protected helpers using the shared handler.
 The orchestrator clears those subscriptions when the store is disposed. See
-the [plugin authoring guide](docs/authoring-plugins.md#store-event-registration).
+the [store events and tracing guide](docs/events-and-tracing.md#store-event-subscriptions).
 
 ## Tracing
 
@@ -104,11 +104,11 @@ The package serves two audiences:
 | You want to… | Guide |
 | --- | --- |
 | Use a compatible plugin (e.g. `pinia-plugin-extending-store`, `pinia-plugin-persist-state`, `pinia-plugin-state-snapshots`) or built-in store features (`defineAStore`, `$reset`) | [Using compatible plugins](docs/using-plugins.md) |
-| Build your own pinia plugin on top of `pinia-plugin-subscription` (API reference, `EnhancedStore` class, import subpaths, development and testing) | [Plugin authoring guide](docs/authoring-plugins.md) |
+| Build your own pinia plugin on top of `pinia-plugin-subscription` | [Plugin authoring guide](docs/authoring-plugins.md) |
 | Upgrade from 0.2.1 to 1.0.0 | [Migration guide](docs/migration-0.2.1-to-1.0.0.md) |
 | Debug stores and plugins with structured trace events | [Tracing](packages/devtools/docs/tracing.md) |
 
-A runnable example lives in [`demo/`](demo/) (`npm run dev` for SPA mode or `npm run dev:ssr` for Vite SSR). The SSR example hydrates **one store from two environments**: a server-only subscriber loads request data (awaited before rendering and serializing Pinia state) and a client-only, deferred subscriber fills browser data after hydration, with a visual timeline; see the [reference implementation](docs/authoring-plugins.md#reference-implementation). Plugins built on this package are discoverable through the [`pinia-plugin-subscription` GitHub topic](https://github.com/topics/pinia-plugin-subscription).
+A runnable example lives in [`demo/`](demo/) (`npm run dev` for SPA mode or `npm run dev:ssr` for Vite SSR). The SSR example hydrates **one store from two environments**: a server-only subscriber loads request data (awaited before rendering and serializing Pinia state) and a client-only, deferred subscriber fills browser data after hydration, with a visual timeline; see the [demo reference implementation](demo/README.md). Plugins built on this package are discoverable through the [`pinia-plugin-subscription` GitHub topic](https://github.com/topics/pinia-plugin-subscription).
 
 ## Tested & maintained
 

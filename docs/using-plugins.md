@@ -451,9 +451,8 @@ pinia.use(createPlugin([persistedStateSubscriber], {
 | `runtimeEnvironment` | `'client' \| 'server'` | Forces the runtime environment. |
 | `subscriberExecution` | `Record<string, PluginExecutionOptions>` | Per-subscriber execution overrides, keyed by subscriber name. |
 
-If you are authoring a plugin and need to declare its SSR policy, see the
-[execution policy & SSR section](authoring-plugins.md#execution-policy--ssr)
-of the authoring guide.
+If you are authoring a plugin and need to declare its SSR policy, see
+[Subscriber execution and hydration](subscriber-lifecycle.md).
 
 ## Ecosystem
 

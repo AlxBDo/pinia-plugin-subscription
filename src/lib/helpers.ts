@@ -1,5 +1,6 @@
 export { default as StoreSubscriber } from '../subscribers/StoreSubscriber'
 export { default as PluginOrchestrator } from '../orchestration/PluginOrchestrator'
+export { default as EnhancedStoreSubscriber } from '../subscribers/EnhancedStoreSubscriber'
 export { default as EnhancedStore } from '../enhanced-store/EnhancedStore'
 export { getActionStoreKey, getStoreKeyPrefix, hasDeniedFirstChar } from '../utils/store'
 export { isEmpty } from '../utils/validation'

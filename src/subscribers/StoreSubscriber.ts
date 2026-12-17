@@ -1,5 +1,6 @@
 import TraceableEventsSubscriber from "../tracing/TraceableEventsSubscriber"
 import EnhancedStore from "../enhanced-store/EnhancedStore";
+import type { CreateInstance } from "../types/store-subscriber";
 import type { PiniaPluginContext, Store as PiniaStore } from "pinia";
 import type {
     PluginExecutionOptions,
@@ -14,13 +15,6 @@ import type {
 import type { Tracer } from "../types/trace";
 
 
-type StoreConstructor<Instance extends EnhancedStore> = typeof EnhancedStore & {
-    prototype: Instance
-}
-type CreateInstance<Instance extends EnhancedStore> =
-    | StoreConstructor<Instance>
-    | ((store: PiniaPluginContext['store'], options: EnhancedStoreOptions) => Instance | undefined)
-
 
 /**
  * Type definition for the function used to create an instance of a store.
@@ -29,7 +23,7 @@ type CreateInstance<Instance extends EnhancedStore> =
  * @param options Additional options for creating the store instance.
  * @returns The created store instance or undefined if creation fails.
  */
-export default abstract class PluginSubscriber<Instance extends EnhancedStore> extends TraceableEventsSubscriber implements StoreSubscriberInterface {
+export default abstract class StoreSubscriber<Instance extends EnhancedStore> extends TraceableEventsSubscriber implements StoreSubscriberInterface {
     private _createInstance: CreateInstance<Instance>
     /** Options for the plugin subscriber's execution. */
     public execution?: PluginExecutionOptions
