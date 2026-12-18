@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import PluginOrchestrator from '../orchestration/PluginOrchestrator'
 import { createPlugin } from '../plugins/createPlugin'
 
-import type { StoreSubscriberInterface } from '../types/plugin'
+import type { StoreSubscriberInterface } from '../types/store-subscriber'
 
 vi.mock('../orchestration/PluginOrchestrator', () => ({
     default: vi.fn().mockImplementation(function (
@@ -40,17 +40,18 @@ describe('createPlugin', () => {
         expect(PluginOrchestrator).toHaveBeenCalledWith([], undefined)
     })
 
-    it('forwards hydration options', () => {
+    it('forwards orchestrator hydration options', () => {
         const subscribers: StoreSubscriberInterface[] = [{ invoke: vi.fn() } as unknown as StoreSubscriberInterface]
-        const options = { runtimeEnvironment: 'client' as const, hydrationScheduler: vi.fn() }
+        const options = {
+            runtimeEnvironment: 'client' as const,
+            subscriberExecution: { demo: { hydration: 'defer' as const } },
+        }
 
         createPlugin(subscribers, options)
 
         expect(PluginOrchestrator).toHaveBeenCalledWith(subscribers, {
-            execution: undefined,
-            hydrationScheduler: options.hydrationScheduler,
             runtimeEnvironment: 'client',
-            subscriberExecution: undefined,
+            subscriberExecution: { demo: { hydration: 'defer' } },
         })
     })
 })

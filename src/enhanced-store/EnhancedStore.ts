@@ -6,16 +6,16 @@ import { isEmpty } from "../utils/validation"
 
 import type { Store as PiniaStore, StateTree } from "pinia"
 import type { AnyObject, StoreSubscriberInterface } from "../types"
+import type { EnhancedStoreOptions } from "../types/enhanced-store"
+import type { PluginSubscriptions } from "../types/plugin-orchestrator"
 import type {
-    PluginSubscriptions,
-    EnhancedStoreOptions,
     StoreMutationSubscription,
     StoreMutationSubscriptionCallback,
     StoreMutationSubscriptionReturn,
     StoreOnActionSubscription,
     StoreOnActionSubscriptionCallback,
     StoreOnActionSubscriptionReturn
-} from "../types/plugin"
+} from "../types/store-hooks"
 import type { StoreOptions, StatePropertyValue } from "../types/store"
 import type { Tracer } from "../types/trace"
 

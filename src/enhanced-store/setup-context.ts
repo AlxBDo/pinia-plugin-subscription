@@ -12,7 +12,7 @@ import type {
     DefineAStoreSetup,
     DefineAStoreSetupContext
 } from "../types/store"
-import type { PluginStoreOptions } from "../types/plugin"
+import type { PluginStoreOptions } from "../types/enhanced-store"
 
 /**
  * Options parameter of pinia's `defineStore()` for setup stores, derived from

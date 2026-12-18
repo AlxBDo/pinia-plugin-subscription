@@ -2,9 +2,9 @@ import type {
     PluginExecutionOptions,
     PluginHydrationScheduler,
     PluginRuntimeEnvironment,
-    StoreSubscriberInterface,
-    PluginOrchestratorOptions
-} from "../types/plugin"
+    StoreSubscriberInterface
+} from "../types/store-subscriber"
+import type { PluginOrchestratorOptions } from "../types/plugin-orchestrator"
 
 export const defaultPluginExecution: Required<PluginExecutionOptions> = {
     environment: 'both',
@@ -23,12 +23,10 @@ export function defaultHydrationScheduler(callback: () => void): void {
 
 /** Stateless rules deciding whether, when and how a subscriber runs. */
 export default class ExecutionPolicy {
-    private _hydrationScheduler: PluginHydrationScheduler
     private _options?: PluginOrchestratorOptions
 
     constructor(_options?: PluginOrchestratorOptions) {
         this._options = _options
-        this._hydrationScheduler = _options?.hydrationScheduler ?? defaultHydrationScheduler
     }
 
     get currentEnvironment(): PluginRuntimeEnvironment {
@@ -36,21 +34,16 @@ export default class ExecutionPolicy {
             ?? (typeof window === 'undefined' ? 'server' : 'client')
     }
 
-    get hydrationScheduler(): PluginHydrationScheduler {
-        return this._hydrationScheduler
-    }
-
     resolveExecution(subscriber: StoreSubscriberInterface): Required<PluginExecutionOptions> {
         return {
             ...defaultPluginExecution,
-            ...(this._options?.execution ?? {}),
             ...(subscriber.execution ?? {}),
             ...(this._options?.subscriberExecution?.[subscriber.name] ?? {}),
         }
     }
 
     resolveHydrationScheduler(subscriber: Pick<StoreSubscriberInterface, 'hydrationScheduler'>): PluginHydrationScheduler {
-        return subscriber.hydrationScheduler ?? this._hydrationScheduler
+        return subscriber.hydrationScheduler ?? defaultHydrationScheduler
     }
 
     shouldInvoke(execution: Required<PluginExecutionOptions>): boolean {

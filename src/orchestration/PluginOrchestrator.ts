@@ -12,11 +12,11 @@ import TraceGroupHelper from "../tracing/TraceGroupHelper"
 
 import type { PiniaPluginContext, Store } from "pinia"
 import type {
-    StoreSubscriberInterface,
     PluginOrchestratorOptions,
-    PluginSubscriptions,
-    StoreMutationSubscription
-} from "../types/plugin"
+    PluginSubscriptions
+} from "../types/plugin-orchestrator"
+import type { StoreMutationSubscription } from "../types/store-hooks"
+import type { StoreSubscriberInterface } from "../types/store-subscriber"
 
 /**
  * Sequences the subscribers of a store: for each one, consults the execution policy, schedules or runs it,

@@ -1,7 +1,8 @@
 import PluginOrchestrator from "../orchestration/PluginOrchestrator"
 
 import type { PiniaPlugin } from "pinia"
-import type { StoreSubscriberInterface, PluginOrchestratorOptions } from "../types/plugin"
+import type { PluginOrchestratorOptions } from "../types/plugin-orchestrator"
+import type { StoreSubscriberInterface } from "../types/store-subscriber"
 import type { StoreOptions } from "../types/store"
 
 /**

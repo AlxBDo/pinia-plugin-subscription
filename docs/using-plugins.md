@@ -426,18 +426,14 @@ export function createRequestApp(traceCriteria) {
 Call `createRequestApp()` once for each incoming SSR request. The request's
 trace criteria are then registered only in that request's registry and plugin.
 
-When a plugin needs a runtime-specific scheduler or environment override —
-without forcing every app to re-declare the plugin's execution policy —
-register it through the dedicated hydration helper:
+When a plugin needs a runtime-specific environment override, configure it on
+`createPlugin()`:
 
 ```js
-import { nextTick } from 'vue'
 import { createPlugin } from 'pinia-plugin-subscription'
 
 pinia.use(createPlugin([persistedStateSubscriber], {
-  hydrationScheduler: (run) => {
-    nextTick(() => run())
-  }
+  runtimeEnvironment: 'client'
 }))
 ```
 
@@ -446,8 +442,6 @@ pinia.use(createPlugin([persistedStateSubscriber], {
 
 | Option | Type | Description |
 | --- | --- | --- |
-| `execution` | `PluginExecutionOptions` | Global execution policy override. |
-| `hydrationScheduler` | `(run: () => void) => void` | Scheduler used for deferred hydration. |
 | `runtimeEnvironment` | `'client' \| 'server'` | Forces the runtime environment. |
 | `subscriberExecution` | `Record<string, PluginExecutionOptions>` | Per-subscriber execution overrides, keyed by subscriber name. |
 

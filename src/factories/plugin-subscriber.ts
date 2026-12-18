@@ -1,4 +1,4 @@
-import type { StoreSubscriberInterface, StoreSubscriberInvoke } from "../types/plugin";
+import type { StoreSubscriberInterface, StoreSubscriberInvoke } from "../types/store-subscriber";
 
 
 /**

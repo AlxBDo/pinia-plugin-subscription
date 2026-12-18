@@ -6,10 +6,10 @@ import type { PiniaPluginContext, Store } from "pinia"
 import type { AnyObject } from "../types"
 import type { TraceReporter } from "../types/core"
 import type {
-    StoreSubscriberInterface,
     PluginOrchestrator,
     PluginSubscriptions
-} from "../types/plugin"
+} from "../types/plugin-orchestrator"
+import type { StoreSubscriberInterface } from "../types/store-subscriber"
 import type ExecutionPolicy from "./ExecutionPolicy"
 import type StoreHooksRegistry from "../store-hooks/StoreHooksRegistry"
 import type TraceGroupHelper from "../tracing/TraceGroupHelper"

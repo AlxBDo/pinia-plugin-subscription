@@ -39,7 +39,7 @@ export const myStoreSubscriber = createPluginSubscriber(
       return true
     }
 
-    return fals
+    return false
   }
 )
 ```

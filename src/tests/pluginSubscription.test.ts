@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import type { PiniaPluginContext, Store } from 'pinia'
-import type { StoreSubscriberInterface, PluginOrchestratorOptions } from '../types/plugin'
+import type { PluginOrchestratorOptions } from '../types/plugin-orchestrator'
+import type { StoreSubscriberInterface } from '../types/store-subscriber'
 import PluginOrchestrator from '../orchestration/PluginOrchestrator'
 import { createTestTracerRegistry } from './support/testTracer'
 import type { TraceEvent } from '../types/trace'
@@ -9,7 +10,8 @@ import { STORE } from '../dictionaries/plugin-subscription-event'
 import StoreBase from '../enhanced-store/EnhancedStore'
 
 import type { Event } from '../types/events'
-import type { PluginOptions, EnhancedStoreOptions } from '../types/plugin'
+import type { PluginOptions } from '../types/plugin'
+import type { EnhancedStoreOptions } from '../types/enhanced-store'
 
 function createContext(store: Store, options: Partial<PiniaPluginContext['options']> = {}): PiniaPluginContext {
     return {
@@ -303,19 +305,20 @@ describe('PluginOrchestrator', () => {
             pluginSub = getPluginSubscription([{
                 name: 'root',
                 execution: { hydration: 'defer' },
+                hydrationScheduler: run => scheduled.push(run),
                 invoke,
                 subscriptions: {
                     child: {
                         subscription: {
                             name: 'child',
                             execution: { hydration: 'defer' },
+                            hydrationScheduler: run => scheduled.push(run),
                             invoke: nestedInvoke
                         }
                     }
                 }
             }], {
-                runtimeEnvironment: 'client',
-                hydrationScheduler: run => scheduled.push(run)
+                runtimeEnvironment: 'client'
             })
             const makeStore = () => ({
                 $id: 'same-deferred-id',
@@ -564,14 +567,14 @@ describe('PluginOrchestrator', () => {
                 name: 'deferred',
                 invoke: vi.fn().mockReturnValue(true),
                 subscriptions: undefined,
+                hydrationScheduler: (callback) => {
+                    scheduledCallbacks.push(callback)
+                },
             }
             const scheduledCallbacks: Array<() => void> = []
 
             pluginSub = getPluginSubscription([subscriber], {
                 runtimeEnvironment: 'client',
-                hydrationScheduler: (callback) => {
-                    scheduledCallbacks.push(callback)
-                },
                 subscriberExecution: {
                     deferred: {
                         hydration: 'defer'
@@ -609,13 +612,13 @@ describe('PluginOrchestrator', () => {
             const scheduled: Array<() => void> = []
             const subscriber: StoreSubscriberInterface = {
                 name: 'deferred',
+                hydrationScheduler: (callback) => { scheduled.push(callback) },
                 invoke: vi.fn(() => { order.push('invoke'); return true }),
                 subscriptions: undefined,
             }
 
             pluginSub = new PluginOrchestrator([subscriber], {
                 runtimeEnvironment: 'client',
-                hydrationScheduler: (callback) => { scheduled.push(callback) },
                 subscriberExecution: { deferred: { hydration: 'defer' } },
                 tracerHandler: { closeGroup, createTracer, startGroup }
             })
@@ -640,6 +643,7 @@ describe('PluginOrchestrator', () => {
             let release!: () => void
             const subscriber: StoreSubscriberInterface = {
                 name: 'deferred-async',
+                hydrationScheduler: (callback) => { scheduled.push(callback) },
                 invoke: vi.fn(() => true),
                 hydrate: () => new Promise<void>(resolve => {
                     release = () => { order.push('hydrated'); resolve() }
@@ -649,7 +653,6 @@ describe('PluginOrchestrator', () => {
 
             pluginSub = new PluginOrchestrator([subscriber], {
                 runtimeEnvironment: 'client',
-                hydrationScheduler: (callback) => { scheduled.push(callback) },
                 subscriberExecution: { 'deferred-async': { hydration: 'defer' } },
                 tracerHandler: {
                     closeGroup: vi.fn(() => order.push('close')),
@@ -682,6 +685,7 @@ describe('PluginOrchestrator', () => {
                 const scheduled: Array<() => void> = []
                 const subscriber: StoreSubscriberInterface = {
                     name: 'stuck',
+                    hydrationScheduler: (callback) => { scheduled.push(callback) },
                     invoke: vi.fn(() => true),
                     hydrate: () => new Promise<void>(() => { }),
                     subscriptions: undefined,
@@ -693,7 +697,6 @@ describe('PluginOrchestrator', () => {
                 const sub = new PluginOrchestrator([subscriber], {
                     runtimeEnvironment: 'client',
                     deferredTraceGroupTimeout: 100,
-                    hydrationScheduler: (callback) => { scheduled.push(callback) },
                     subscriberExecution: { stuck: { hydration: 'defer' } },
                     tracerHandler: {
                         closeGroup: vi.fn(() => order.push('close')),
@@ -735,6 +738,7 @@ describe('PluginOrchestrator', () => {
             const subscriber: StoreSubscriberInterface = {
                 name: 'actions',
                 execution: { hydration: 'defer' },
+                hydrationScheduler: run => { scheduled.push(run) },
                 invoke: vi.fn().mockReturnValue(true),
                 storeOnActionSubscription: ({ store }: PiniaPluginContext) => ({
                     store,
@@ -751,8 +755,7 @@ describe('PluginOrchestrator', () => {
                 storeOnActionSubscription: ({ store }) => ({ store, callback: () => { } })
             }
             pluginSub = getPluginSubscription([actionListener, subscriber], {
-                runtimeEnvironment: 'client',
-                hydrationScheduler: run => { scheduled.push(run) }
+                runtimeEnvironment: 'client'
             })
             const makeStore = (id: string): Store => {
                 const store = {
@@ -825,12 +828,12 @@ describe('PluginOrchestrator', () => {
                 {
                     name: 'deferred',
                     execution: { hydration: 'defer' },
+                    hydrationScheduler: run => { scheduled.push(run) },
                     invoke: vi.fn().mockReturnValue(true),
                     storeOnActionSubscription: () => ({ store, callback: deferred })
                 }
             ], {
-                runtimeEnvironment: 'client',
-                hydrationScheduler: run => { scheduled.push(run) }
+                runtimeEnvironment: 'client'
             })
 
             pluginSub.plugin(createContext(store))
@@ -848,12 +851,12 @@ describe('PluginOrchestrator', () => {
             const scheduled: Array<() => void> = []
             const subscriber: StoreSubscriberInterface = {
                 name: 'deferred',
+                execution: { hydration: 'defer' },
+                hydrationScheduler: run => { scheduled.push(run) },
                 invoke: vi.fn().mockReturnValue(true)
             }
             pluginSub = getPluginSubscription([subscriber], {
-                runtimeEnvironment: 'client',
-                execution: { hydration: 'defer' },
-                hydrationScheduler: run => { scheduled.push(run) }
+                runtimeEnvironment: 'client'
             })
             const makeStore = () => ({
                 $id: 'reused',
@@ -1098,6 +1101,9 @@ describe('PluginOrchestrator', () => {
                         subscription: {
                             name: 'child',
                             execution: { hydration: 'defer' },
+                            hydrationScheduler: (callback) => {
+                                scheduledCallbacks.push(callback)
+                            },
                             invoke: nestedInvoke
                         }
                     }
@@ -1106,10 +1112,7 @@ describe('PluginOrchestrator', () => {
             const scheduledCallbacks: Array<() => void> = []
 
             pluginSub = getPluginSubscription([subscriber], {
-                runtimeEnvironment: 'client',
-                hydrationScheduler: (callback) => {
-                    scheduledCallbacks.push(callback)
-                }
+                runtimeEnvironment: 'client'
             })
 
             const baseStore: any = {
@@ -1508,12 +1511,12 @@ describe('PluginOrchestrator', () => {
             const subscriber: StoreSubscriberInterface = {
                 name: 'deferred-action',
                 execution: { hydration: 'defer' },
+                hydrationScheduler: run => { scheduled.push(run) },
                 invoke: () => true,
                 storeOnActionSubscription: () => ({ store, callback })
             }
             pluginSub = getPluginSubscription([subscriber], {
-                runtimeEnvironment: 'client',
-                hydrationScheduler: run => { scheduled.push(run) }
+                runtimeEnvironment: 'client'
             })
 
             pluginSub.plugin(createContext(store))
@@ -1537,6 +1540,7 @@ describe('PluginOrchestrator', () => {
             const deferred: StoreSubscriberInterface = {
                 name: 'deferred',
                 execution: { hydration: 'defer', order: 0 },
+                hydrationScheduler: run => run(),
                 invoke: () => { order.push('deferred'); return true },
                 storeOnActionSubscription: () => ({ store, callback: () => { } })
             }
@@ -1546,8 +1550,7 @@ describe('PluginOrchestrator', () => {
                 storeOnActionSubscription: () => ({ store, callback: () => { } })
             }
             pluginSub = getPluginSubscription([deferred, immediate], {
-                runtimeEnvironment: 'client',
-                hydrationScheduler: run => run()
+                runtimeEnvironment: 'client'
             })
 
             pluginSub.plugin(createContext(store))
@@ -1837,7 +1840,7 @@ describe('PluginOrchestrator', () => {
             try {
                 const callback = vi.fn()
 
-                    ; (pluginSub as any)._policy.hydrationScheduler(callback)
+                    ; (pluginSub as any)._policy.resolveHydrationScheduler({})(callback)
 
                 expect(callback).not.toHaveBeenCalled()
 

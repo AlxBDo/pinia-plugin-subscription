@@ -49,17 +49,16 @@ pinia.use(createHydrationPlugin([mySubscriber], {
 **1.0.0**
 
 ```js
-import { nextTick } from 'vue'
 import { createPlugin } from 'pinia-plugin-subscription'
 
 pinia.use(createPlugin([mySubscriber], {
   runtimeEnvironment: 'client',
-  hydrationScheduler: run => nextTick(run),
 }))
 ```
 
-`execution`, `subscriberExecution`, `runtimeEnvironment`, and
-`hydrationScheduler` remain available. Remove the old `debug` option or
+Configure subscriber execution and `hydrationScheduler` on the subscriber.
+`subscriberExecution` and `runtimeEnvironment` remain available on
+`createPlugin()`. Remove the old `debug` option or
 `createPlugin(subscribers, [names])` argument and configure tracing
 separately. Subscriber execution is now ordered by `execution.order`:
 lower numbers run first, the default is `9`, and equal priorities retain

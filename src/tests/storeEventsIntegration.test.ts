@@ -7,7 +7,8 @@ import EnhancedStore from '../enhanced-store/EnhancedStore'
 import { STORE } from '../dictionaries/plugin-subscription-event'
 
 import type { PiniaPluginContext, Store as PiniaStore } from 'pinia'
-import type { PluginOptions, EnhancedStoreOptions } from '../types/plugin'
+import type { PluginOptions } from '../types/plugin'
+import type { EnhancedStoreOptions } from '../types/enhanced-store'
 
 describe('Store event subscriptions', () => {
     it('calls every store disposal hook with its instance before clearing subscriptions', () => {

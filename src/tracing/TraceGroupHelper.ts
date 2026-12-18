@@ -1,4 +1,4 @@
-import type { PluginOrchestratorOptions } from "../types/plugin"
+import type { PluginOrchestratorOptions } from "../types/plugin-orchestrator"
 import type { TraceReporter } from "../types/core"
 import type { TraceEvent, TracePayload } from "../types/trace"
 

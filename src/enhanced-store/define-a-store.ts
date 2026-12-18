@@ -18,7 +18,7 @@ import type {
     EmptyExtensions,
     StoreOptions
 } from "../types/store"
-import type { PluginStoreOptions } from "../types/plugin"
+import type { PluginStoreOptions } from "../types/enhanced-store"
 
 
 

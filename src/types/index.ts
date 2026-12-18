@@ -1,6 +1,6 @@
 import type { Store as PiniaStore } from 'pinia'
 
-import type { StoreSubscriberInterface } from './plugin'
+import type { StoreSubscriberInterface } from './store-subscriber'
 import type { StoreOptions } from './store'
 
 /**
@@ -39,20 +39,26 @@ export type {
     StoreOptionsPropertyValue
 } from './store'
 export type {
-    NativePiniaSubscription,
-    NativePiniaSubscriptionReturn,
-    PluginExecutionEnvironment,
-    PluginExecutionOptions,
-    PluginHydrationTiming,
-    PluginOptions,
-    PluginRuntimeEnvironment,
+    EnhancedStoreOptions,
     PluginStoreOptions,
-    StoreSubscriberInvoke,
-    PluginHydrationScheduler,
+} from './enhanced-store'
+export type { PluginOptions } from './plugin'
+export type {
     PluginOrchestrator,
     PluginOrchestratorOptions,
     PluginSubscriptions,
-    EnhancedStoreOptions,
+} from './plugin-orchestrator'
+export type {
+    PluginExecutionEnvironment,
+    PluginExecutionOptions,
+    PluginHydrationScheduler,
+    PluginHydrationTiming,
+    PluginRuntimeEnvironment,
+    StoreSubscriberInvoke,
+} from './store-subscriber'
+export type {
+    NativePiniaSubscription,
+    NativePiniaSubscriptionReturn,
     StoreMutationSubscription,
     StoreMutationSubscriptionCallback,
     StoreMutationSubscriptionReturn,
@@ -60,7 +66,7 @@ export type {
     StoreOnActionSubscription,
     StoreOnActionSubscriptionCallback,
     StoreOnActionSubscriptionReturn,
-} from './plugin'
+} from './store-hooks'
 
 export type { StoreSubscriberInterface }
 

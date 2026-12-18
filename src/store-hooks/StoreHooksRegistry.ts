@@ -6,7 +6,7 @@ import type {
     StoreMutationSubscriptionCallback,
     StoreOnActionAfterCallbackParameter,
     StoreOnActionSubscriptionCallback
-} from "../types/plugin"
+} from "../types/store-hooks"
 
 export interface StoreCleanupHandlers {
     onDispose: (store: Store) => void

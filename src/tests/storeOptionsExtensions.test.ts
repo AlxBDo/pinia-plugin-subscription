@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import type { PiniaPluginContext, Store } from 'pinia'
-import type { StoreSubscriberInterface } from '../types/plugin'
+import type { StoreSubscriberInterface } from '../types/store-subscriber'
 import PluginOrchestrator from '../orchestration/PluginOrchestrator'
 
 describe('StoreOptionsExtensions', () => {
