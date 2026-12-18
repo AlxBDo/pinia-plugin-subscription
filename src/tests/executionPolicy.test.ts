@@ -1,19 +1,18 @@
 import { describe, expect, it, vi } from 'vitest'
 import ExecutionPolicy from '../orchestration/ExecutionPolicy'
 
-import type { StoreSubscriberInterface } from '../types/plugin'
+import type { StoreSubscriberInterface } from '../types/store-subscriber'
 
 const subscriber = (props: Partial<StoreSubscriberInterface> = {}) => ({ name: 'sub', ...props }) as StoreSubscriberInterface
 
 describe('ExecutionPolicy', () => {
-    it('merges execution options: defaults < global < subscriber < per-subscriber override', () => {
+    it('merges execution options: defaults < subscriber < per-subscriber override', () => {
         const policy = new ExecutionPolicy({
-            execution: { environment: 'client', order: 1 },
             subscriberExecution: { sub: { order: 3 } }
         })
 
         expect(policy.resolveExecution(subscriber({ execution: { hydration: 'defer', order: 2 } })))
-            .toEqual({ environment: 'client', hydration: 'defer', order: 3 })
+            .toEqual({ environment: 'both', hydration: 'defer', order: 3 })
     })
 
     it('filters by runtime environment', () => {
@@ -31,12 +30,11 @@ describe('ExecutionPolicy', () => {
         expect(new ExecutionPolicy({ runtimeEnvironment: 'server' }).shouldScheduleAfterHydration(deferred)).toBe(false)
     })
 
-    it('prefers the subscriber scheduler over the global one', () => {
-        const global = vi.fn()
+    it('uses the subscriber scheduler when provided', () => {
         const own = vi.fn()
-        const policy = new ExecutionPolicy({ hydrationScheduler: global })
+        const policy = new ExecutionPolicy()
 
-        expect(policy.resolveHydrationScheduler(subscriber())).toBe(global)
+        expect(policy.resolveHydrationScheduler(subscriber())).not.toBe(own)
         expect(policy.resolveHydrationScheduler(subscriber({ hydrationScheduler: own }))).toBe(own)
     })
 })

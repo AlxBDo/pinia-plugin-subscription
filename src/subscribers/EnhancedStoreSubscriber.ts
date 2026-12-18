@@ -1,10 +1,10 @@
 import StoreSubscriber from "./StoreSubscriber"
-import type { CreateInstance } from "../types/store-subscriber";
 import type EnhancedStore from "../enhanced-store/EnhancedStore"
 import type {
+    CreateInstance,
     PluginExecutionOptions,
     PluginHydrationScheduler
-} from "../types/plugin"
+} from "../types/store-subscriber"
 
 interface EnhancedStoreSubscriberOptions {
     executionOptions?: PluginExecutionOptions

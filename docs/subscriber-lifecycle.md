@@ -45,7 +45,7 @@ import {
 } from 'pinia-plugin-subscription/helpers'
 
 class BrowserStore extends EnhancedStore {
-  protected static override _requiredKeysValidation: false = false
+  // ...
 }
 
 class BrowserSubscriber extends EnhancedStoreSubscriber<BrowserStore> {
@@ -62,18 +62,16 @@ class BrowserSubscriber extends EnhancedStoreSubscriber<BrowserStore> {
 promise; the orchestrator waits for it according to the subscriber's
 execution policy.
 
-## Defaults from `createPlugin()`
+## Overrides from `createPlugin()`
 
-`createPlugin()` can provide shared execution and scheduling defaults, or
-overrides by subscriber name:
+`createPlugin()` can override execution settings by subscriber name. Scheduling
+remains a subscriber responsibility:
 
 ```ts
 import { nextTick } from 'vue'
 import { createPlugin } from 'pinia-plugin-subscription'
 
 pinia.use(createPlugin([browserSubscriber], {
-  execution: { environment: 'client', hydration: 'defer' },
-  hydrationScheduler: run => nextTick(run),
   subscriberExecution: {
     'browser-plugin': { order: 0 },
   },

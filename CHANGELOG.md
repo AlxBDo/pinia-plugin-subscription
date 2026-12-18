@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.0.1]
+
+### Changed
+- **Breaking:** execution and hydration scheduling are subscriber-level policies. Removed global `execution` and `hydrationScheduler` options from `PluginOrchestratorOptions`; use `StoreSubscriberInterface.execution` and `StoreSubscriberInterface.hydrationScheduler`, while `subscriberExecution` remains available for name-based overrides.
+
 ## [1.0.0]
 
 See the [migration guide](docs/migration-0.2.1-to-1.0.0.md) for changes

@@ -1,17 +1,19 @@
 import TraceableEventsSubscriber from "../tracing/TraceableEventsSubscriber"
 import EnhancedStore from "../enhanced-store/EnhancedStore";
-import type { CreateInstance } from "../types/store-subscriber";
-import type { PiniaPluginContext, Store as PiniaStore } from "pinia";
 import type {
+    CreateInstance,
     PluginExecutionOptions,
     PluginHydrationScheduler,
-    PluginOptions,
-    StoreSubscriberInterface,
-    PluginSubscriptions,
-    EnhancedStoreOptions,
+    StoreSubscriberInterface
+} from "../types/store-subscriber";
+import type { PiniaPluginContext, Store as PiniaStore } from "pinia";
+import type { EnhancedStoreOptions } from "../types/enhanced-store";
+import type { PluginOptions } from "../types/plugin";
+import type { PluginSubscriptions } from "../types/plugin-orchestrator";
+import type {
     StoreMutationSubscription,
     StoreOnActionSubscription
-} from "../types/plugin";
+} from "../types/store-hooks";
 import type { Tracer } from "../types/trace";
 
 
