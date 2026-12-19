@@ -16,8 +16,9 @@ describe('Store tracing visibility', () => {
             .toEqualTypeOf<TraceStore | undefined>()
     })
 
-    it('keeps trace helpers protected while exposing the tracer', () => {
+    it('keeps trace helpers protected without exposing a tracer', () => {
         const store = null as unknown as TraceStore
+        // @ts-expect-error Tracers are not exposed by the core.
         store.tracer
         // @ts-expect-error Trace helpers are protected and only available in subclasses.
         store.trace('test')

@@ -2,8 +2,20 @@ import { describe, expect, it, vi } from 'vitest'
 import EventSubscription from '../events/EventsSubscription'
 import StoreEvent from '../events/StoreEvent'
 import { createEventsRegistry } from '../factories/events-registry'
+import type { Store } from 'pinia'
 
 describe('EventsSubscriber', () => {
+    it('keeps a store event registered until every owner removes it', () => {
+        const registry = createEventsRegistry().subscriptionsRegistry
+        const store = { $id: 'cart' } as Store
+        registry.add(store, 'created')
+        registry.add(store, 'created')
+        registry.remove(store, 'created')
+        expect(registry.has(store, 'created')).toBe(true)
+        registry.remove(store, 'created')
+        expect(registry.has(store, 'created')).toBe(false)
+    })
+
     it('forwards both the messenger contract and event adapter with their routing arguments', () => {
         const registry = createEventsRegistry()
         const send = vi.spyOn(registry.emitter.messenger, 'send')

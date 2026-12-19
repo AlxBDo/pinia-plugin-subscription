@@ -11,7 +11,7 @@ export default class MessengerEmitter extends MessengerProvider implements Messe
      * Emits an event to all subscribers.
      * @param payload The payload to emit.
      */
-    emit(channel: string, payload: unknown, scope?: string): void {
-        this.messenger.send(channel, payload, scope)
+    emit(channel: string, payload: unknown, scope?: string): boolean {
+        return this.messenger.send(channel, payload, scope)
     }
 }

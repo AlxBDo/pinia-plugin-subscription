@@ -14,7 +14,6 @@ import type {
     StoreMutationSubscription,
     StoreOnActionSubscription
 } from "../types/store-hooks";
-import type { Tracer } from "../types/trace";
 
 
 
@@ -118,13 +117,11 @@ export default abstract class StoreSubscriber<Instance extends EnhancedStore> ex
      * @returns True if the plugin was successfully invoked, otherwise false.
      */
     public invoke({ store, options }: PiniaPluginContext, pluginOptions?: PluginOptions): boolean {
-        this._tracer = pluginOptions?.createTracer ? pluginOptions.createTracer(this.name) : undefined
         this._eventsRegistry = pluginOptions?.eventsRegistry
 
         const optionsWithPlugin: EnhancedStoreOptions = {
             ...options,
             ...this.pluginOptions,
-            createTracer: this._tracer ? (() => (this._tracer as Tracer)) : undefined,
             eventsRegistry: this._eventsRegistry
         }
         const instance = 'customizeStore' in this._createInstance

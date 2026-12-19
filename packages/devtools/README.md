@@ -24,7 +24,7 @@ import { createTraceDevtools } from 'pinia-plugin-subscription-devtools'
 
 const { registry } = createTraceDevtools()
 
-pinia.use(createPlugin(subscribers, { tracerHandler: registry.tracerHandler }))
+pinia.use(createPlugin(subscribers, { eventsRegistry: registry.eventsRegistry }))
 ```
 
 In a development browser, `createTraceDevtools()` mounts the in-page panel (`Alt+Shift+P`). Nothing is mounted on the server or in production builds. To keep the package out of production bundles, load it with a dynamic import behind a development check.
@@ -36,7 +36,7 @@ For custom listeners, filtering, redaction, the journal, SSR traces and error re
 | Export | Purpose |
 | --- | --- |
 | `createTraceDevtools(options?)` | Journal registry with redacted payloads, SSR snapshot import and the in-page panel |
-| `createTracerRegistry(options?)` | Registry of listeners, journal and `tracerHandler` for `createPlugin()` |
+| `createTracerRegistry(options?)` | Registry of listeners, journal and `eventsRegistry` for `createPlugin()` |
 | `mountTraceDevtools(registry, options?)` | Mounts the in-page panel on a registry with a journal |
 | `Tracer` | Class emitting events, created by the registry |
 | `stringifyTraceSnapshot(snapshot)` | HTML-safe JSON of a journal snapshot, to carry server traces to the browser |

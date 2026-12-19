@@ -1,15 +1,11 @@
 import type { Store } from "pinia"
 import type { StoreOptions } from "./store"
 import type { PluginExecutionOptions, PluginRuntimeEnvironment, StoreSubscriberInterface } from "./store-subscriber"
-import type { TracerHandler } from "./trace"
+import type { EventRegistry } from "./events"
 
 export interface PluginOrchestratorOptions {
-    /**
-     * Tracer handler for the plugin subscriber.
-     * Provided by a tracing package such as `pinia-plugin-subscription-devtools`; tracing is inactive without it.
-     */
-    tracerHandler?: TracerHandler
-
+    /** Shared event registry; create one per application or SSR request. */
+    eventsRegistry?: EventRegistry
     /**
      * Maximum time (ms) a `hydration: 'defer'` subscriber keeps its trace group open while its
      * asynchronous hydration hooks are pending. Once elapsed, the group is closed and a

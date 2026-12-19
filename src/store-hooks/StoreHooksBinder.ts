@@ -28,21 +28,21 @@ export default class StoreHooksBinder {
 
     /** Subscribes once to the store `$subscribe` hook and dispatches mutations to the registered callbacks. */
     hookStoreMutations(store: Store): void {
-        if (this._registry.hasMutationUnsubscribe(store)) {
+        if (this._registry.hasMutationUnsubscribe(store) || typeof store.$subscribe !== 'function') {
             return
         }
 
         const unsubscribe = store.$subscribe(async (mutation: SubscriptionCallbackMutation<StateTree>) => {
             const callbacks = this._registry.getMutationSubscriptions(store)
-            if (!callbacks?.size) {
+            if (!callbacks?.size && !this._events.hasEventSubscription(store, STORE.MUTATION)) {
                 return
             }
 
             const groupId = traceGroups.onMutation(store.$id, this._groups.nextSeq())
-            this._groups.start(() => ({ mutation, groupId }), store.$id, 'store:onMutation')
-            this._events.emit(store, STORE.MUTATION, () => ({ mutation }))
+            this._groups.start(() => ({ mutation, groupId }), store, 'store:onMutation')
+            this._events.emit(store, STORE.MUTATION, () => ({ mutation, groupId }))
             try {
-                await Promise.all([...callbacks].map(async (mutationCallback) => {
+                await Promise.all([...(callbacks ?? [])].map(async (mutationCallback) => {
                     try {
                         await mutationCallback(mutation)
                     } catch (error) {
@@ -50,7 +50,7 @@ export default class StoreHooksBinder {
                     }
                 }))
             } finally {
-                this._groups.end(() => ({ groupId }), store.$id)
+                this._groups.end(() => ({ groupId }), store)
             }
         })
 
@@ -91,14 +91,14 @@ export default class StoreHooksBinder {
             const closeGroup = () => {
                 if (callbacks?.size && !groupClosed) {
                     groupClosed = true
-                    this._groups.end({ groupId }, store.$id)
+                    this._groups.end({ groupId }, store)
                 }
             }
             if (callbacks?.size) {
-                this._groups.start(() => ({ actionId, args, groupId }), store.$id, `store:onAction:${name}`)
+                this._groups.start(() => ({ actionId, args, groupId }), store, `store:onAction:${name}`)
             }
             this._events.emit(store, STORE.ACTION_BEFORE, () => ({
-                action: name, args, invocationKey
+                action: name, args, invocationKey, actionId, groupId
             }))
 
 
@@ -128,7 +128,7 @@ export default class StoreHooksBinder {
                 this._registry.clearOnActionCallbacks(storageKey, store)
             } catch (error) {
                 this._events.emit(store, STORE.ACTION_ERROR, () => ({
-                    action: name, error, invocationKey
+                    action: name, error, invocationKey, actionId, groupId
                 }))
                 closeGroup()
                 throw error
@@ -150,7 +150,8 @@ export default class StoreHooksBinder {
             after((result) => {
                 if (invocationKey && !this._registry.isDisposed(store)) {
                     this._events.emit(store, STORE.ACTION_AFTER, () => ({
-                        action: name, result, invocationKey
+                        action: name, result, invocationKey, actionId,
+                        groupId: traceGroups.onActionAfter(store.$id, name, callId)
                     }))
                 }
                 if (!afterCallbacks?.length) {
@@ -162,7 +163,7 @@ export default class StoreHooksBinder {
                         groupId: traceGroups.onActionAfter(store.$id, name, callId),
                         result
                     }),
-                    store.$id,
+                    store,
                     `store:onAction:after:${name}`
                 )
 
@@ -174,7 +175,7 @@ export default class StoreHooksBinder {
                 ))
 
                 this._groups.endAfter(pending, () =>
-                    this._groups.end(() => ({ groupId: traceGroups.onActionAfter(store.$id, name, callId) }), store.$id))
+                    this._groups.end(() => ({ groupId: traceGroups.onActionAfter(store.$id, name, callId) }), store))
             })
         }
     }
@@ -194,7 +195,8 @@ export default class StoreHooksBinder {
             onError((error) => {
                 if (invocationKey && !this._registry.isDisposed(store)) {
                     this._events.emit(store, STORE.ACTION_ON_ERROR, () => ({
-                        action: name, error, invocationKey
+                        action: name, error, invocationKey, actionId,
+                        groupId: traceGroups.onActionError(store.$id, name, callId)
                     }))
                 }
                 if (!onErrorCallbacks?.length) {
@@ -205,7 +207,7 @@ export default class StoreHooksBinder {
                     'action name': name,
                     error,
                     groupId: traceGroups.onActionError(store.$id, name, callId)
-                }), store.$id,
+                }), store,
                     `store:onAction:onError:${name}`
                 )
 
@@ -217,7 +219,7 @@ export default class StoreHooksBinder {
                 ))
 
                 this._groups.endAfter(pending, () =>
-                    this._groups.end(() => ({ groupId: traceGroups.onActionError(store.$id, name, callId) }), store.$id))
+                    this._groups.end(() => ({ groupId: traceGroups.onActionError(store.$id, name, callId) }), store))
             })
         }
     }

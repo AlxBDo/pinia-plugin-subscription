@@ -1,4 +1,4 @@
-import type { AnyObject } from './index'
+import type { AnyObject } from 'pinia-plugin-subscription/types'
 
 /**
  * Severity of a trace event.
@@ -7,8 +7,7 @@ import type { AnyObject } from './index'
 export type TraceLevel = 'debug' | 'error'
 
 /**
- * Cheap descriptor of an event, built before the payload is resolved.
- * Filters receive this object so that discarded events never allocate a payload.
+ * Descriptor passed to trace filters after correlation is resolved.
  */
 export interface TraceEventMetadata {
     /** Identifier of the store action this event belongs to, shared by every event of the same action. */
@@ -47,8 +46,7 @@ export interface TraceEvent extends TraceEventMetadata {
 export type TraceSide = 'client' | 'server'
 
 /**
- * Event data. Prefer the function form: it is only invoked when a listener
- * actually consumes the event, keeping unobserved tracing allocation free.
+ * Event data. Prefer the function form so it is only invoked when observed.
  */
 export type TracePayload = AnyObject | (() => AnyObject)
 
@@ -59,8 +57,7 @@ export type TracePayload = AnyObject | (() => AnyObject)
 export type TraceHandler = (event: TraceEvent) => void
 
 /**
- * Emits structured trace events. Implemented by tracing packages such as `pinia-plugin-subscription-devtools`.
- * The plugin only emits: it never reads, stores or displays events.
+ * Emits structured trace events through the devtools registry.
  */
 export interface Tracer {
     /** Instance the emitted events belong to, usually a Pinia `store.$id`. */
@@ -71,8 +68,7 @@ export interface Tracer {
 }
 
 /**
- * Contract between the plugin and a tracing package, passed through `PluginOrchestratorOptions.tracerHandler`.
- * Without a handler, tracing is inactive and costs nothing.
+ * Devtools registry operations for creating tracers and managing groups.
  */
 export interface TracerHandler {
     /** Closes the group of the event's group key. */

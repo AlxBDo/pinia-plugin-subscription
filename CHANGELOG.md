@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- Allow applications to supply a shared events registry and register unscoped event observers before plugin execution.
+
+### Changed
+- **Breaking:** the core no longer accepts `tracerHandler` or supplies `createTracer`; diagnostics use the shared event registry. See the devtools tracing migration guide.
+- Action event payloads include `actionId` and `groupId`; nested subscriptions receive the same event registry as their parent.
+
 
 ## [1.0.1]
 

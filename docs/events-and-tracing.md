@@ -2,8 +2,7 @@
 
 `pinia-plugin-subscription` can emit structured trace events and exposes a
 shared event registry for plugin-specific events. Event production is
-separate from event consumption: without a configured handler, tracing is
-inactive.
+separate from event consumption: without an observer, diagnostics are inactive.
 
 ## Trace events
 
@@ -32,9 +31,8 @@ explicit namespace or set
 Prefer a payload factory so data is created only when a listener consumes the
 event.
 
-The package provides the `Tracer` and `TracerHandler` types. To consume trace
-events, configure a handler through `createPlugin()`; the
-`pinia-plugin-subscription-devtools` package provides
+To consume diagnostic events, pass a shared event registry through
+`createPlugin()`; the `pinia-plugin-subscription-devtools` package provides
 `createTracerRegistry()` and listener filtering. See its
 [Tracing guide](../packages/devtools/docs/tracing.md) for filtering,
 redaction, production safety, and error reporting.
@@ -53,10 +51,10 @@ and an optional lazy `payload()` function. Action events use these payloads:
 
 | Event | Payload |
 | --- | --- |
-| `STORE_EVENTS.ACTION_BEFORE` | `{ action, args, invocationKey }` before the action runs. |
-| `STORE_EVENTS.ACTION_AFTER` | `{ action, result, invocationKey }` after a successful action. |
-| `STORE_EVENTS.ACTION_ON_ERROR` | `{ action, error, invocationKey }` when an action fails. |
-| `STORE_EVENTS.ACTION_ERROR` | `{ action, error, invocationKey }` if action-subscription processing or outcome callback registration fails. |
+| `STORE_EVENTS.ACTION_BEFORE` | `{ action, args, invocationKey, actionId, groupId }` before the action runs. |
+| `STORE_EVENTS.ACTION_AFTER` | `{ action, result, invocationKey, actionId, groupId }` after a successful action. |
+| `STORE_EVENTS.ACTION_ON_ERROR` | `{ action, error, invocationKey, actionId, groupId }` when an action fails. |
+| `STORE_EVENTS.ACTION_ERROR` | `{ action, error, invocationKey, actionId, groupId }` if action-subscription processing or outcome callback registration fails. |
 
 When a store has an event subscriber, `invocationKey` is a symbol correlating
 events from one action call; otherwise it may be `undefined`. Action events

@@ -1,7 +1,6 @@
 import TraceableEmitter from "../tracing/TraceableEmitter"
 import { PLUGIN, STORE, SUBSCRIBER } from "../dictionaries/plugin-subscription-event"
 import { isEmpty } from "../utils/validation"
-import { pluginName } from "../utils/constants"
 import { createEventsRegistry } from "../factories/events-registry"
 import { traceGroups } from "../tracing/trace-groups"
 import ExecutionPolicy from "./ExecutionPolicy"
@@ -17,13 +16,14 @@ import type {
 } from "../types/plugin-orchestrator"
 import type { StoreMutationSubscription } from "../types/store-hooks"
 import type { StoreSubscriberInterface } from "../types/store-subscriber"
+import type { DebugPayload } from "../types/events"
 
 /**
  * Sequences the subscribers of a store: for each one, consults the execution policy, schedules or runs it,
  * then delegates the subscriptions bookkeeping, delivery and action/mutation hooks to dedicated collaborators.
  */
 export default class PluginOrchestrator extends TraceableEmitter {
-    protected _eventsRegistry = createEventsRegistry()
+    protected _eventsRegistry
     protected _name: string = 'PluginOrchestrator'
     private _actionExecutor: StoreHooksBinder
     private _deliverer: SubscriberScheduler
@@ -49,17 +49,23 @@ export default class PluginOrchestrator extends TraceableEmitter {
         options?: PluginOrchestratorOptions
     ) {
         super({ prefixLabelWithName: true })
+        this._eventsRegistry = options?.eventsRegistry ?? createEventsRegistry()
         this._options = options
         this.subscribers = subscribers
 
         const reporter = {
             trace: (...args: Parameters<TraceableEmitter['trace']>) => this.trace(...args),
-            traceError: (...args: Parameters<TraceableEmitter['traceError']>) => this.traceError(...args)
+            traceError: (...args: Parameters<TraceableEmitter['traceError']>) => this.traceError(...args),
+            group: (action: 'start' | 'end', store: Store, payload: DebugPayload, label?: string) => {
+                this.emit(store, `debug:group:${action}`, () => ({
+                    ...(typeof payload === 'function' ? payload() : payload), label
+                }))
+            }
         }
         this._policy = new ExecutionPolicy(options)
         this._registry = new StoreHooksRegistry()
         this._groups = new TraceGroupHelper(options, reporter)
-        this._deliverer = new SubscriberScheduler(this._policy, this._registry, this._groups, reporter)
+        this._deliverer = new SubscriberScheduler(this._policy, this._registry, this._groups, reporter, this._eventsRegistry)
         this._actionExecutor = new StoreHooksBinder(
             this._registry,
             this._groups,
@@ -69,7 +75,6 @@ export default class PluginOrchestrator extends TraceableEmitter {
             },
             reporter
         )
-        this.initializeTracer()
     }
 
     /** @returns A promise settling once asynchronous hydration hooks are done, undefined when everything ran synchronously. */
@@ -82,7 +87,6 @@ export default class PluginOrchestrator extends TraceableEmitter {
 
         if (
             !subscriber.invoke(context, {
-                createTracer: this._options?.tracerHandler?.createTracer,
                 eventsRegistry: this._eventsRegistry
             })) {
             return
@@ -157,12 +161,6 @@ export default class PluginOrchestrator extends TraceableEmitter {
         })
     }
 
-    private initializeTracer() {
-        if (this._options?.tracerHandler) {
-            this._tracer = this._options.tracerHandler.createTracer(pluginName)
-        }
-    }
-
     /**
      * Invokes the plugin with the given Pinia plugin context, executing all relevant subscribers safely.
      * @param param0 The Pinia plugin context containing the store and options.
@@ -193,8 +191,7 @@ export default class PluginOrchestrator extends TraceableEmitter {
             store,
             options
         })
-        this._groups.start(() => ({ groupId: pluginGroupId }), store.$id, undefined, false)
-        this.emit(store, PLUGIN.EXECUTION.START)
+        this.emit(store, PLUGIN.EXECUTION.START, () => ({ groupId: pluginGroupId }))
 
         this._registry.setTraces(store, { onAction: subscribtions.$onAction, onMutation: subscribtions.$subscribe })
 
@@ -229,14 +226,16 @@ export default class PluginOrchestrator extends TraceableEmitter {
             )
 
             this._actionExecutor.executeStoreOnActionSubscription(store, hasDeferredSubscribers)
+            if (this.storeHasEventSubscription(store, STORE.MUTATION)) {
+                this._actionExecutor.hookStoreMutations(store)
+            }
             this.registerStoreCleanup(store)
         } catch (error) {
             this.traceError('plugin:invoke', error, store.$id)
             this.emit(store, PLUGIN.EXECUTION.ERROR, () => ({ error }))
         }
         this.trace('context', store.$id, contextPayload)
-        this._groups.end(() => ({ groupId: pluginGroupId }), store.$id)
-        this.emit(store, PLUGIN.EXECUTION.END)
+        this.emit(store, PLUGIN.EXECUTION.END, () => ({ groupId: pluginGroupId }))
     }
 
     private registerMutationSubscription(subscriber: StoreSubscriberInterface, subscription: StoreMutationSubscription): void {

@@ -2,9 +2,27 @@ import StoreEvent from '../events/StoreEvent'
 import { getStoreInstanceId } from '../utils/store'
 
 import type { Store } from "pinia"
-import type { TracePayload, Tracer } from '../types/trace'
-import type { EventRegistry } from '../types/events'
+import type { DebugPayload, EventPayloadFactory, EventRegistry } from '../types/events'
 
+function diagnosticPayload(label: string, namespace: string, payload?: DebugPayload): Record<string, unknown> {
+    const data = typeof payload === 'function' ? payload() : payload
+    let actionId: unknown
+    let groupId: unknown
+    if (data) {
+        try {
+            actionId = Object.getOwnPropertyDescriptor(data, 'actionId')?.value
+            groupId = Object.getOwnPropertyDescriptor(data, 'groupId')?.value
+        } catch {
+            // Leave the original data for the consumer to report or redact.
+        }
+    }
+    return {
+        label, namespace,
+        ...(actionId !== undefined && { actionId }),
+        ...(groupId !== undefined && { groupId }),
+        ...(data !== undefined && { data })
+    }
+}
 
 /**
  * Abstract class for Plugin implementations.
@@ -13,19 +31,16 @@ export default abstract class TraceableEmitter {
     protected abstract _name: string
     protected _eventsRegistry?: EventRegistry
     protected traceOptions = { prefixLabelWithName: false }
-    /**
-     * Tracer for structured logging and debugging.
-     */
-    protected _tracer?: Tracer
-
-
     get name(): string {
         return this._name
     }
 
-    /** Returns the structured trace emitter, if tracing is enabled. */
-    get tracer(): Tracer | undefined {
-        return this._tracer
+    protected get defaultEventScope(): string | undefined {
+        return undefined
+    }
+
+    protected get defaultEventInstanceId(): string | undefined {
+        return undefined
     }
 
     /**
@@ -44,7 +59,7 @@ export default abstract class TraceableEmitter {
      * @param event The name of the event to emit.
      * @param payload Optional payload factory function for the event.
      */
-    protected emit(store: Store, event: string, payload?: () => any): void {
+    protected emit(store: Store, event: string, payload?: EventPayloadFactory): void {
         if (!this.storeHasEventSubscription(store, event)) {
             return
         }
@@ -58,7 +73,8 @@ export default abstract class TraceableEmitter {
     }
 
     protected storeHasEventSubscription(store: Store, eventName: string): boolean {
-        return this._eventsRegistry?.subscriptionsRegistry.has(store, eventName) ?? false
+        return !!this._eventsRegistry?.emitter.messenger.hasUnscopedSubscribers(eventName)
+            || (this._eventsRegistry?.subscriptionsRegistry.has(store, eventName) ?? false)
     }
 
     /**
@@ -69,11 +85,10 @@ export default abstract class TraceableEmitter {
      * @param payload Optional payload for the trace event.
      * @param namespace Optional namespace for the trace event.
      */
-    protected trace(label: string, scope?: string, payload?: TracePayload, namespace?: string): void {
-        if (this.tracer) {
-            label = this.traceLabelFormatter(label)
-            this.tracer.debug(label, namespace ?? label.toLowerCase(), payload, scope)
-        }
+    protected trace(label: string, scope?: string, payload?: DebugPayload, namespace?: string): void {
+        label = this.traceLabelFormatter(label)
+        this.emitDiagnostic(namespace ?? label.toLowerCase(), scope,
+            () => diagnosticPayload(label, namespace ?? label.toLowerCase(), payload))
     }
 
     /**
@@ -84,13 +99,27 @@ export default abstract class TraceableEmitter {
      * @param payload Optional payload for the error event.
      * @param namespace Optional namespace for the error event.
      */
-    protected traceError(label: string, error: unknown, scope?: string, payload?: TracePayload, namespace?: string): void {
-        if (this.tracer) {
-            label = this.traceLabelFormatter(label)
-            this.tracer.error(label, namespace ?? label.toLowerCase(), error, payload, scope)
-        } else {
+    protected traceError(label: string, error: unknown, scope?: string, payload?: DebugPayload, namespace?: string): void {
+        label = this.traceLabelFormatter(label)
+        if (!this.emitDiagnostic(namespace ?? label.toLowerCase(), scope, () => ({
+            ...diagnosticPayload(label, namespace ?? label.toLowerCase(), payload), level: 'error', error
+        }))) {
             console.error(error)
         }
+    }
+
+    protected emitDiagnostic(name: string, scope: string | undefined, payload: () => Record<string, unknown>, instanceId?: string): boolean {
+        const eventName = `debug:${name}`
+        const emitter = this._eventsRegistry?.emitter
+        if (!emitter?.messenger.hasSubscribersForChannel(eventName)) {
+            return false
+        }
+        instanceId ??= this.defaultEventInstanceId
+        if (!emitter.messenger.hasSubscribers(eventName, instanceId)) { return false }
+        return emitter.emitEvent(new StoreEvent(eventName, {
+            source: this.name, scope: scope ?? this.defaultEventScope,
+            instanceId, payload
+        }))
     }
 
     /**

@@ -1,12 +1,12 @@
+import type { AnyObject, EventRegistry } from 'pinia-plugin-subscription/types'
 import type {
-    AnyObject,
     TraceEvent,
     TraceEventMetadata,
     TraceHandler,
     TraceSide,
     Tracer,
     TracerHandler as CoreTracerHandler
-} from 'pinia-plugin-subscription/types'
+} from './core-trace'
 
 export type {
     TraceEvent,
@@ -15,7 +15,7 @@ export type {
     TraceLevel,
     TracePayload,
     TraceSide
-} from 'pinia-plugin-subscription/types'
+} from './core-trace'
 
 export interface AddTraceListenerOptions {
     context?: boolean
@@ -113,6 +113,10 @@ export type TraceListenerFilterMode = 'every' | 'some'
 export type TraceListenerRemover = () => void
 
 export type TraceRegistry = {
+    /** Event bus shared with the plugin. */
+    eventsRegistry: EventRegistry
+    /** Disconnects the registry from its event bus. */
+    disconnect: () => void
     /**
      * Registers a trace listener and returns its remover.
      * Listeners are evaluated in registration order.
@@ -148,11 +152,11 @@ export type TraceRegistry = {
     /** Journal of every emitted event. Only defined when the `journal` registry option is enabled. */
     journal?: TraceJournal
 
-    /** Handler to pass to the plugin through `PluginOrchestratorOptions.tracerHandler`. */
+    /** Creates custom tracers and manages groups within this registry. */
     tracerHandler: TracerHandler
 }
 
-/** Tracer handler of a registry: the plugin contract, plus the journal read by the panel. */
+/** Tracer handler of a registry, plus the journal read by the panel. */
 export interface TracerHandler extends CoreTracerHandler {
     /**
      * Creates a new tracer instance.
@@ -195,6 +199,14 @@ export interface TracerRegistryOptions {
 }
 
 export interface TracerOptions {
+    /** Correlation supplied by an observed event. */
+    correlation?: Pick<TraceEventMetadata, 'actionId' | 'groupId'>
+    /** Optional event emitter used to publish custom diagnostics. */
+    eventEmitter?: EventRegistry['emitter']
+    /** Whether unhandled error traces are reported to the console. Defaults to true. */
+    reportUnhandledErrors?: boolean
+    /** Store instance identifier for scoped event delivery. */
+    instanceId?: string
     /** Returns the innermost open group of a scope, attached to events emitted without an explicit `groupId`. */
     currentGroupId?: (scope?: string) => string | undefined
     journal?: TraceJournal

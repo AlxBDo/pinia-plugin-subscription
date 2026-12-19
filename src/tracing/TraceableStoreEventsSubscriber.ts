@@ -12,13 +12,21 @@ const storesOnDisposeCallbacks: WeakMap<Store, ((store: Store) => void)[]> = new
 
 export default abstract class TraceableStoreEventsSubscriber extends TraceableEventsSubscriber {
     protected abstract _store: Store
+    private _registeredEvents = new Set<string>()
+
+    private registerStoreEvent(eventName: string): void {
+        if (!this._registeredEvents.has(eventName) && this._eventsRegistry) {
+            this._registeredEvents.add(eventName)
+            this._eventsRegistry.subscriptionsRegistry.add(this._store, eventName)
+        }
+    }
 
     protected override addEventSubscription(
         eventName: string,
         consumer: (...args: any[]) => void | Promise<void>,
         options?: StoreEventConstructorOptions,
     ): void {
-        this._eventsRegistry?.subscriptionsRegistry.add(this._store, eventName)
+        this.registerStoreEvent(eventName)
         super.addEventSubscription(eventName, consumer, {
             ...(options ?? {}),
             scope: options?.scope ?? this._store.$id,
@@ -34,13 +42,14 @@ export default abstract class TraceableStoreEventsSubscriber extends TraceableEv
             if (!sub.scope) {
                 sub.instanceId = getStoreInstanceId(this._store)
             }
-            this._eventsRegistry?.subscriptionsRegistry.add(this._store, sub.name)
+            this.registerStoreEvent(sub.name)
         })
 
         super.initEventsSubscriber(id, eventSubscriptions)
         this.onDispose(() => {
             this._eventsSubscriber?.unsubscribe()
-            this._eventsRegistry?.subscriptionsRegistry.clear(this._store)
+            this._registeredEvents.forEach(name => this._eventsRegistry?.subscriptionsRegistry.remove(this._store, name))
+            this._registeredEvents.clear()
         })
     }
 

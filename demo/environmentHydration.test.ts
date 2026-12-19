@@ -11,7 +11,6 @@ import { parsePreferredLocale } from './utils/parsePreferredLocale'
 import { createEventsRegistry } from '../src/factories/events-registry'
 
 import type { PiniaPluginContext } from 'pinia'
-import type { Tracer } from 'pinia-plugin-subscription/types'
 import type { VisitorBrowserData, VisitorServerData } from './types/plugin'
 
 vi.mock('./App.vue', async () => ({
@@ -106,13 +105,26 @@ describe('environment-aware hydration traces', () => {
     }) as unknown as PiniaPluginContext
     const stubTracerFactory = () => {
         const tracer = { debug: vi.fn(), error: vi.fn() }
-        const createTracer = vi.fn(() => tracer as unknown as Tracer)
-        return { tracer, createTracer, pluginOptions: { createTracer, eventsRegistry: createEventsRegistry() } }
+        const eventsRegistry = createEventsRegistry()
+        eventsRegistry.createSubscriber('test-debug', [{
+            name: 'debug:*',
+            subscribed: event => event.name.startsWith('debug:'),
+            consume: event => {
+                const payload = typeof event.payload === 'function' ? event.payload() : event.payload
+                if (!payload || Array.isArray(payload)) { return }
+                if (payload.level === 'error') {
+                    tracer.error(payload.label, payload.namespace, payload.error, payload.data, event.scope)
+                } else {
+                    tracer.debug(payload.label, payload.namespace, payload.data, event.scope)
+                }
+            }
+        }])
+        return { tracer, pluginOptions: { eventsRegistry } }
     }
     const namespaces = (calls: unknown[][]) => calls.map((call) => call[1])
 
     it('traces the server subscriber lifecycle with the store as scope', async () => {
-        const { tracer, createTracer, pluginOptions } = stubTracerFactory()
+        const { tracer, pluginOptions } = stubTracerFactory()
         const { subscriber } = createServerVisitorSubscriber(async () => ({
             locale: 'fr', pathname: '/', renderedAt: '2026-01-01T00:00:00.000Z'
         }))
@@ -121,7 +133,6 @@ describe('environment-aware hydration traces', () => {
         expect(subscriber.invoke(context, pluginOptions)).toBe(true)
         await subscriber.hydrate?.(context)
 
-        expect(createTracer).toHaveBeenCalledWith('demo-plugin-server-visitor')
         expect(namespaces(tracer.debug.mock.calls).slice(-2)).toEqual([
             'visitorenvironmentstore:server:hydrate:start',
             'visitorenvironmentstore:server:hydrate:done'
@@ -150,14 +161,13 @@ describe('environment-aware hydration traces', () => {
     })
 
     it('traces the browser subscriber lifecycle', () => {
-        const { tracer, createTracer, pluginOptions } = stubTracerFactory()
+        const { tracer, pluginOptions } = stubTracerFactory()
         const subscriber = createBrowserVisitorSubscriber(() => browserData)
         const context = storeContext()
 
         subscriber.invoke(context, pluginOptions)
         subscriber.hydrate?.(context)
 
-        expect(createTracer).toHaveBeenCalledWith('demo-plugin-browser-visitor')
         expect(namespaces(tracer.debug.mock.calls).slice(-2)).toEqual([
             'visitorenvironmentstore:browser:hydrate:start',
             'visitorenvironmentstore:browser:hydrate:done'
@@ -177,8 +187,8 @@ describe('environment-aware hydration traces', () => {
     })
 
 
-    it('does not create a tracer for stores that did not opt in', () => {
-        const { createTracer, pluginOptions } = stubTracerFactory()
+    it('does not emit debug events for stores that did not opt in', () => {
+        const { tracer, pluginOptions } = stubTracerFactory()
         const { subscriber } = createServerVisitorSubscriber(async () => {
             throw new Error('not expected')
         })
@@ -187,7 +197,7 @@ describe('environment-aware hydration traces', () => {
             store: { $id: 'otherStore' },
             options: { storeOptions: {} }
         } as unknown as PiniaPluginContext, pluginOptions)).toBe(false)
-        expect(createTracer).toHaveBeenCalled()
+        expect(tracer.debug).not.toHaveBeenCalled()
     })
 
     it('still hydrates when tracing is not connected', async () => {

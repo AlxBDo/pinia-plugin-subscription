@@ -1,8 +1,9 @@
 # Tracing
 
-Tracing is the debugging solution of `pinia-plugin-subscription`, provided by the separate `pinia-plugin-subscription-devtools` package. The plugin only *emits* events through a `tracerHandler`; this package consumes them. Install it explicitly (usually as a development dependency): `npm install -D pinia-plugin-subscription-devtools`. It is **opt-in**, scoped to an explicit registry, and **allocation free when unused**.
+Tracing is the debugging solution of `pinia-plugin-subscription`, provided by the separate `pinia-plugin-subscription-devtools` package. The plugin emits events on a shared event registry; this package consumes them. Install it explicitly (usually as a development dependency): `npm install -D pinia-plugin-subscription-devtools`.
 
-Create a trace-groups registry per application or Pinia instance, add criteria to select the events to group, then pass its `tracerHandler` to `createPlugin()` so plugin and store events share its groups.
+Create a trace registry per application or Pinia instance, add criteria to select events, then pass its `eventsRegistry` to `createPlugin()`.
+Connect a listener or enable the journal before creating stores so action and mutation hooks are installed for those stores.
 
 For SSR, create a fresh registry, Pinia instance, and plugin instance for every request; do not keep them in module-level state or clear a shared registry at request completion, since requests may overlap. See the [SSR guide](https://github.com/AlxBDo/pinia-plugin-subscription/blob/main/docs/using-plugins.md#ssr--nuxt) for an example.
 
@@ -37,7 +38,7 @@ const remove = traceGroupsRegistry.addListener({
 })
 
 pinia.use(createPlugin(subscribers, {
-  tracerHandler: traceGroupsRegistry.tracerHandler
+  eventsRegistry: traceGroupsRegistry.eventsRegistry
 }))
 
 remove() // unsubscribe
@@ -54,7 +55,7 @@ remove() // unsubscribe
 
 Tracing is **disabled by default in production builds**: `createTracerRegistry()` ignores `addListener()` when `process.env.NODE_ENV === 'production'` (statically replaced by Vite, webpack and Nuxt in the consuming application), so no listener — and therefore no console output — is active. Pass `createTracerRegistry({ enabled: true })` to enable production diagnostics deliberately, with limited scope and duration; `enabled: false` forces tracing off in any environment. When no bundler replaces `process.env.NODE_ENV`, tracing is considered enabled.
 
-Events are **not redacted by default** and may include sensitive action arguments, store state, plugin options, or error details. Filters select events by metadata; they do not sanitize payloads. Enable the built-in [redaction](#redaction) and, before writing to a console or forwarding to a logging service, select an allowlist of fields rather than sending complete events.
+Events are **not redacted by default** and may include sensitive action arguments, store state, plugin options, or error details. Filters select events by metadata; they do not sanitize payloads. Enable the built-in [redaction](#redaction) and, before writing to a console or forwarding to a logging service, select an allowlist of fields rather than sending complete events. The shared core event bus carries raw data: devtools redaction only protects traces delivered by devtools, not other event subscribers.
 
 **Disabling normal tracing does not disable error reporting.** Errors can still be sent to `console.error` without a tracer or when no listener matches. See [Error reporting](#error-reporting) and the [security guidance](https://github.com/AlxBDo/pinia-plugin-subscription/blob/main/SECURITY.md#tracing-and-production-logging) for precautions, including log access and retention.
 
@@ -80,7 +81,7 @@ Limits: only keys are inspected, not values (a secret stored under an innocuous 
 
 ## Filtering events
 
-Criteria are evaluated against event metadata, before the payload is resolved. They can target string metadata fields such as `source`, `namespace`, `scope`, `level`, `groupId` or `actionId`.
+Criteria are evaluated against event metadata. They can target string metadata fields such as `source`, `namespace`, `scope`, `level`, `groupId` or `actionId`.
 
 By default, all criteria must match. Supported comparators are `equals` (the default), `contains`, `startsWith` and `endsWith`; set `filterMode` to `some` to match any criterion:
 
@@ -96,7 +97,7 @@ traceGroupsRegistry.addListener({
 
 Listener definitions passed to `addListener()` are never mutated.
 
-Trace filters receive event metadata only. They never receive payloads or error objects. The built-in registry also avoids resolving payload factories when it has no registered listeners; custom `TracerHandler` implementations may expose the optional `hasTraceListeners()` capability to enable the same optimization.
+Trace filters receive event metadata only. They never receive payloads or error objects. Diagnostic payloads are resolved before filtering so that `groupId` and `actionId` are available. With no listener or journal, the registry disconnects and unobserved payloads are not resolved.
 
 For the common case of selecting several store scopes, use `addScopesListener(scopes, context?, handler?)`. It registers one listener that matches events whose `scope` equals **any** of the supplied strings and returns a remover just like `addListener()`. The optional `context` flag also matches the plugin's own context events and defaults to `true`:
 
@@ -118,7 +119,7 @@ Use `addListener()` when you need other metadata criteria or custom filter logic
 | --- | --- |
 | `namespace` | Structured identifier, derived from the label by default |
 | `label` | Human-readable event label |
-| `source` | Source passed to `createTracer`, usually `pinia-plugin-subscription` |
+| `source` | Origin of the event, usually `pinia-plugin-subscription` |
 | `scope` | Instance identifier, usually `store.$id` |
 | `payload` | Event data, resolved only when consumed |
 | `level` | `debug` or `error` |
@@ -144,7 +145,7 @@ Events emitted for a store are grouped by lifecycle. A `groupId` is a `/` separa
 | `traceGroups.onMutation(id, n)` | `<id>/onMutation#<n>` | `$subscribe` |
 | `traceGroups.reset(id, n)` | `<id>/reset#<n>` | `$reset` |
 
-You do not have to set a `groupId` yourself: while a group of a store is open, every trace emitted with that store as scope (subscribers, `EnhancedStore` subclasses, custom tracers) joins the innermost open group. An explicit `groupId` in the payload wins, and is lifted to the event's `groupId` (like `actionId`), out of the payload. Listener handlers receive each event immediately and can use `groupId` to regroup them.
+You do not have to set a `groupId` yourself: while a group of a store instance is open, diagnostics carrying its instance identifier join the innermost open group. An explicit `groupId` wins and is lifted to the trace's `groupId` (like `actionId`), out of the trace payload. For overlapping asynchronous operations on the same store, supply the explicit identifiers when their origin must be unambiguous. Listener handlers receive each event immediately and can use `groupId` to regroup them.
 
 ```ts
 registry.addListener({
@@ -205,7 +206,7 @@ import { createPlugin } from 'pinia-plugin-subscription'
 import { createTraceDevtools } from 'pinia-plugin-subscription-devtools'
 
 const { registry } = createTraceDevtools()
-pinia.use(createPlugin(subscribers, { tracerHandler: registry.tracerHandler }))
+pinia.use(createPlugin(subscribers, { eventsRegistry: registry.eventsRegistry }))
 ```
 
 It creates a journal-backed registry whose payloads are redacted with the default keys, and mounts the panel without registering console listeners. An SSR journal snapshot in a `<script type="application/json" id="pinia-traces">` element is imported automatically; set `serverSnapshotId` to a different element ID or `false` to disable importing it. Normal trace events appear in the panel, not the console; the `console.error` fallback for unmatched error events still applies. Nothing is mounted outside the browser or in production builds. Pass panel options to customize it, for example `createTraceDevtools({ open: true })`; it returns `{ registry, handle }`, `handle` being the `mountTraceDevtools()` handle.
@@ -216,7 +217,7 @@ It creates a journal-backed registry whose payloads are redacted with the defaul
 import { createTracerRegistry } from 'pinia-plugin-subscription-devtools'
 
 const registry = createTracerRegistry({ journal: true })
-// ...pinia.use(createPlugin(subscribers, { tracerHandler: registry.tracerHandler }))
+// ...pinia.use(createPlugin(subscribers, { eventsRegistry: registry.eventsRegistry }))
 
 if (import.meta.env.DEV) {
     import('pinia-plugin-subscription-devtools').then(({ mountTraceDevtools }) => mountTraceDevtools(registry))
@@ -245,11 +246,11 @@ class CartStore extends EnhancedStore {
 }
 ```
 
-`trace(label, scope?, payload?, namespace?)` and `traceError(label, error, scope?, payload?, namespace?)` are protected helpers shared by `EnhancedStore`, `StoreSubscriber` and `PluginOrchestrator`. An `EnhancedStore` sets its tracer's default scope to the store ID. Its `_name` is included in the label by default; unless an explicit namespace is provided, the normalized label is used as the namespace.
+`trace(label, scope?, payload?, namespace?)` and `traceError(label, error, scope?, payload?, namespace?)` are protected helpers shared by `EnhancedStore`, `StoreSubscriber` and `PluginOrchestrator`. An `EnhancedStore` defaults the event scope to the store ID. Its `_name` is included in the label by default; unless an explicit namespace is provided, the normalized label is used as the namespace.
 
-Always prefer the **function form** for `payload`: it is only invoked once a listener matches, so unobserved tracing costs nothing.
+Always prefer the **function form** for `payload`: it is only invoked when diagnostics are observed, before trace filters run.
 
-Trace groups opened by `onAction`, `$subscribe` and `$reset` are always closed, including when the action fails or a callback throws.
+Action and mutation groups are closed on their matching outcome, including when an action or callback fails. Reset instrumentation is owned by the plugin implementing reset.
 
 ## Custom listeners
 
@@ -269,6 +270,36 @@ registry.addListener({
 An error is delivered to every matching listener. If no listener matches — including when listeners exist but all filters reject the event — it is reported with `console.error`; it is not rethrown. Errors thrown by filters or handlers are also reported and isolated so they do not interrupt the traced process or remaining listeners.
 
 `registry.clearTraceListeners()` empties the shared listener list in place: tracers created earlier stop delivering to the cleared listeners and see listeners registered afterwards.
+
+## Migrating from `tracerHandler`
+
+Replace `createPlugin(subscribers, { tracerHandler: registry.tracerHandler })`
+with `createPlugin(subscribers, { eventsRegistry: registry.eventsRegistry })`.
+The core no longer exports `Tracer` or `TracerHandler`, and subscriber `invoke`
+options no longer contain `createTracer`. Class-based plugins can keep using
+the protected `trace` and `traceError` helpers; plain subscribers can emit
+`debug:` events through the supplied `eventsRegistry`:
+
+```ts
+eventsRegistry.emitter.emitEvent({
+  name: 'debug:my-plugin:ready',
+  scope: store.$id,
+  source: 'my-plugin',
+  payload: () => ({
+    label: 'Ready',
+    namespace: 'my-plugin:ready',
+    groupId: 'cart/plugin',
+    data: { ready: true }
+  })
+})
+```
+
+Custom tracers remain available from the devtools registry and publish through
+that same event bus.
+
+Create a separate registry per application or SSR request. When disposing a
+registry explicitly, call `registry.disconnect()` to unsubscribe its observer.
+Payload factories are now resolved before filtering by `groupId` or `actionId`.
 
 ## Migrating from `debugLog()` / `logError()`
 

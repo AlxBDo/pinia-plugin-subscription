@@ -1,7 +1,7 @@
 import { isRef, ref, toRef } from "vue"
 import TraceableStoreEventsSubscriber from "../tracing/TraceableStoreEventsSubscriber"
 import { getDefineAStoreSetupContext, setEnhancedStore } from "../enhanced-store/setup-context"
-import { hasDeniedFirstChar } from "../utils/store"
+import { getStoreInstanceId, hasDeniedFirstChar } from "../utils/store"
 import { isEmpty } from "../utils/validation"
 
 import type { Store as PiniaStore, StateTree } from "pinia"
@@ -17,7 +17,6 @@ import type {
     StoreOnActionSubscriptionReturn
 } from "../types/store-hooks"
 import type { StoreOptions, StatePropertyValue } from "../types/store"
-import type { Tracer } from "../types/trace"
 
 /**
  * Base class for a Pinia store with enhanced capabilities.
@@ -28,7 +27,6 @@ import type { Tracer } from "../types/trace"
  */
 export default class EnhancedStore extends TraceableStoreEventsSubscriber {
     protected _name: string = 'Store'
-    private _createTracer?: () => Tracer
     private _onAction?: StoreOnActionSubscriptionCallback
     private _options: StoreOptions
     protected _store: PiniaStore
@@ -37,6 +35,14 @@ export default class EnhancedStore extends TraceableStoreEventsSubscriber {
 
     protected static _requiredKeys?: string[]
     protected static _requiredKeysValidation: 'every' | 'some' | false = 'every'
+
+    protected override get defaultEventScope(): string {
+        return this._store.$id
+    }
+
+    protected override get defaultEventInstanceId(): string {
+        return getStoreInstanceId(this._store)
+    }
 
     get onAction(): StoreOnActionSubscription | undefined {
         if (!this._onAction) {
@@ -74,19 +80,6 @@ export default class EnhancedStore extends TraceableStoreEventsSubscriber {
 
     set storeSubscribe(storeSubscribe: StoreMutationSubscriptionCallback) {
         this._storeSubscribe = storeSubscribe
-    }
-
-    /**
-     * Returns the structured trace emitter of this store.
-     * Built lazily and scoped to the wrapped Pinia store.
-     */
-    public override get tracer(): Tracer | undefined {
-        if (!this._tracer && this._createTracer) {
-            this._tracer = this._createTracer()
-            this._tracer.scope = this.store.$id
-        }
-
-        return this._tracer
     }
 
     /**
@@ -258,11 +251,10 @@ export default class EnhancedStore extends TraceableStoreEventsSubscriber {
     }
 
     /**
-     * Initializes the tracer for plugin subscriptions if the createTracer option is provided.
-     * @param options The plugin subscription options containing the createTracer function.
+     * Initializes the shared event registry.
+     * @param options The plugin subscription options.
      */
     private initializeEventsRegistry(options: EnhancedStoreOptions) {
-        this._createTracer = options?.createTracer
         this._eventsRegistry = options?.eventsRegistry
     }
 

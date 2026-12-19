@@ -1,5 +1,8 @@
 import type { MessengerSubscriber } from '../types/messenger'
 
+function channelsFor(channel: string): Array<string | undefined> {
+    return channel.startsWith('debug:') ? [channel, 'debug:*', undefined] : [channel, undefined]
+}
 
 export default class Messenger {
     private _subscribers = new Map<string | undefined, Map<string | undefined, Set<MessengerSubscriber>>>()
@@ -33,6 +36,23 @@ export default class Messenger {
         subscribers.add(subscriber)
     }
 
+    hasUnscopedSubscribers(channel: string): boolean {
+        return !!this._subscribers.get(channel)?.get(undefined)?.size
+            || (channel.startsWith('debug:') && !!this._subscribers.get('debug:*')?.get(undefined)?.size)
+            || !!this._subscribers.get(undefined)?.get(undefined)?.size
+    }
+
+    hasSubscribers(channel: string, scope?: string): boolean {
+        return channelsFor(channel).some(key => {
+            const scopes = this._subscribers.get(key)
+            return !!scopes?.get(undefined)?.size || (scope !== undefined && !!scopes?.get(scope)?.size)
+        })
+    }
+
+    hasSubscribersForChannel(channel: string): boolean {
+        return channelsFor(channel).some(key => !!this._subscribers.get(key)?.size)
+    }
+
     /**
      * Clears all subscribers.
      */
@@ -49,9 +69,9 @@ export default class Messenger {
      * @param payload The payload to send.
      * @param scope The instance the event concerns.
      */
-    send(channel: string, payload: unknown, scope?: string): void {
+    send(channel: string, payload: unknown, scope?: string): boolean {
         const recipients = new Set<MessengerSubscriber>()
-        for (const key of [channel, undefined]) {
+        for (const key of channelsFor(channel)) {
             const scopes = this._subscribers.get(key)
             if (!scopes) continue
             scopes.get(undefined)?.forEach(subscriber => recipients.add(subscriber))
@@ -63,7 +83,9 @@ export default class Messenger {
         if (ordered.length > 1) {
             ordered.sort((a, b) => this._subscriberOrder.get(a)! - this._subscriberOrder.get(b)!)
         }
-        ordered.forEach(subscriber => subscriber.receive(payload))
+        let delivered = false
+        ordered.forEach(subscriber => { if (subscriber.receive(payload)) { delivered = true } })
+        return delivered
     }
 
     /**

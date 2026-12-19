@@ -39,10 +39,12 @@ export default abstract class MessengerSubscriber extends MessengerProvider impl
      * Receives a payload and processes it if there are matching subscriptions.
      * @param payload The payload to receive.
      */
-    receive(payload: unknown): void {
+    receive(payload: unknown): boolean {
         if (this.isCustomer(payload)) {
             this.consume(payload);
+            return true
         }
+        return false
     }
 
     protected subscribe(channel: string | undefined, scope?: string): void {

@@ -1,6 +1,7 @@
 import type { PluginOrchestratorOptions } from "../types/plugin-orchestrator"
 import type { TraceReporter } from "../types/core"
-import type { TraceEvent, TracePayload } from "../types/trace"
+import type { DebugPayload } from "../types/events"
+import type { Store } from "pinia"
 
 export const defaultDeferredTraceGroupTimeout = 2500
 
@@ -20,26 +21,12 @@ export default class TraceGroupHelper {
         return ++this._seq
     }
 
-    start(payload: TracePayload, scope: string, label?: string, emitTrace = true): void {
-        const tracerHandler = this._options?.tracerHandler
-        if (tracerHandler && (tracerHandler.hasTraceListeners?.() ?? true)) {
-            payload = (typeof payload === 'function' ? payload() : (payload ?? {}))
-            tracerHandler.startGroup({
-                ...payload,
-                scope
-            } as TraceEvent)
-            if (emitTrace) { this._reporter.trace(label ?? 'context', scope, payload) }
-        }
+    start(payload: DebugPayload, store: Store, label?: string): void {
+        this._reporter.group('start', store, payload, label)
     }
 
-    end(payload: TracePayload, scope: string): void {
-        const tracerHandler = this._options?.tracerHandler
-        if (tracerHandler && (tracerHandler.hasTraceListeners?.() ?? true)) {
-            tracerHandler.closeGroup({
-                ...(typeof payload === 'function' ? payload() : (payload ?? {})),
-                scope
-            })
-        }
+    end(payload: DebugPayload, store: Store): void {
+        this._reporter.group('end', store, payload)
     }
 
     /** Closes a trace group once all async callbacks are settled (immediately if none is pending). */

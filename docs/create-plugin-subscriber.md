@@ -11,9 +11,12 @@ export const myStoreSubscriber = createPluginSubscriber(
   'my-plugin',
   (context, pluginOptions) => {
     console.log('store registered', context.store.$id)
-    const tracer = pluginOptions?.createTracer?.('my-plugin')
-    tracer?.debug('Store registered', 'my-plugin:registered', {
-      storeId: context.store.$id,
+    pluginOptions?.eventsRegistry?.emitter.emitEvent({
+      name: 'debug:my-plugin:registered',
+      scope: context.store.$id,
+      source: 'my-plugin',
+      payload: () => ({ label: 'Store registered', namespace: 'my-plugin:registered',
+        data: { storeId: context.store.$id } })
     })
     return true
   }
@@ -22,8 +25,7 @@ export const myStoreSubscriber = createPluginSubscriber(
 
 `invoke()` receives the Pinia plugin context and optional plugin options.
 Return `false` to skip this store; return `true` after successful setup.
-`createPlugin()` supplies the plugin options, including the tracer factory and
-shared event registry when configured.
+`createPlugin()` supplies the plugin options, including the shared event registry.
 
 ## Signature and exports
 
@@ -59,7 +61,6 @@ the following `StoreSubscriberInterface` members:
 | `storeOnActionSubscription` | Store action subscription | Return a store and callback to subscribe to actions. |
 | `storeMutationSubscription` | Store mutation subscription | Return a store and callback to subscribe to mutations. |
 | `subscriptions` | `PluginSubscriptions` | Expose plugin-specific subscribers to other plugins. |
-| `tracer` | `Tracer \| undefined` | Optional tracer for structured trace events. |
 | `pluginOptions` | `EnhancedStoreOptions` | Options available to plugin-specific store helpers. |
 
 For SSR behavior, hydration ordering, and execution defaults supplied to

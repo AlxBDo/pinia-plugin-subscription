@@ -53,7 +53,7 @@ Discover more compatible plugins on the [`pinia-plugin-subscription` GitHub topi
 
 ## Advanced Features
 
-- **Structured tracing:** the plugin and `EnhancedStore` emit typed trace events through an optional `tracerHandler`; without one, no trace events are emitted. See [Tracing](#tracing).
+- **Structured tracing:** the plugin and `EnhancedStore` emit diagnostic events on the shared event registry. The optional devtools turn them into traces. See [Tracing](#tracing).
 - **SSR and hydration control:** Configure whether each subscribed plugin runs on the server, the client, or only after client hydration.
 - **Lifecycle safety:** Internal hydration ordering is now guarded so `hydrate()` completes before `afterHydration()` and disposed stores do not retain stale subscriber metadata.
 
@@ -78,9 +78,29 @@ register event callbacks through protected helpers using the shared handler.
 The orchestrator clears those subscriptions when the store is disposed. See
 the [store events and tracing guide](docs/events-and-tracing.md#store-event-subscriptions).
 
+An application can supply a shared event registry to observe events from the
+first plugin invocation. Create a separate registry per application or SSR
+request and unsubscribe observers when they are no longer needed:
+
+```ts
+import { createPlugin } from 'pinia-plugin-subscription'
+import { createEventsRegistry } from 'pinia-plugin-subscription/helpers'
+
+const eventsRegistry = createEventsRegistry()
+const observer = eventsRegistry.createSubscriber('lifecycle')
+observer.addSubscription('plugin:execution:start', event => {
+  console.log(event.name, event.scope)
+})
+pinia.use(createPlugin(subscribers, { eventsRegistry }))
+// Later: observer.unsubscribe()
+```
+
+Event payloads may contain sensitive application data; avoid logging them
+without filtering and redaction.
+
 ## Tracing
 
-The plugin only *emits* structured trace events; without a `tracerHandler` it emits nothing and costs nothing. Install [`pinia-plugin-subscription-devtools`](packages/devtools/) (usually as a development dependency) to consume them with filtered listeners, a per-store journal, payload redaction and an in-page panel:
+The plugin emits diagnostic events on its event registry when observed. Install [`pinia-plugin-subscription-devtools`](packages/devtools/) (usually as a development dependency) to consume them with filtered listeners, a per-store journal, payload redaction and an in-page panel:
 
 ```bash
 npm install -D pinia-plugin-subscription-devtools
@@ -92,10 +112,10 @@ import { createTraceDevtools } from 'pinia-plugin-subscription-devtools'
 
 const { registry } = createTraceDevtools() // mounts the in-page panel in development browsers
 
-pinia.use(createPlugin(subscribers, { tracerHandler: registry.tracerHandler }))
+pinia.use(createPlugin(subscribers, { eventsRegistry: registry.eventsRegistry }))
 ```
 
-See the [Tracing documentation](packages/devtools/docs/tracing.md) for filtering, redaction, production safety, event shape and error reporting. Plugin authors only need the `Tracer` and `TracerHandler` types from `pinia-plugin-subscription/types`, and `createTracer` / `this.trace()` to emit events.
+See the [Tracing documentation](packages/devtools/docs/tracing.md) for filtering, redaction, production safety, migration, event shape and error reporting.
 
 ## Documentation
 

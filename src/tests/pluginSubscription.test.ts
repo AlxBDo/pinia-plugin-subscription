@@ -3,11 +3,12 @@ import type { PiniaPluginContext, Store } from 'pinia'
 import type { PluginOrchestratorOptions } from '../types/plugin-orchestrator'
 import type { StoreSubscriberInterface } from '../types/store-subscriber'
 import PluginOrchestrator from '../orchestration/PluginOrchestrator'
-import { createTestTracerRegistry } from './support/testTracer'
-import type { TraceEvent } from '../types/trace'
+import { createTestTracerRegistry, eventsForTracer } from './support/testTracer'
+import type { TraceEvent } from '../../packages/devtools/src/types/core-trace'
 import { getStoreInstanceScopedKey } from '../utils/store'
 import { STORE } from '../dictionaries/plugin-subscription-event'
 import StoreBase from '../enhanced-store/EnhancedStore'
+import { createEventsRegistry } from '../factories/events-registry'
 
 import type { Event } from '../types/events'
 import type { PluginOptions } from '../types/plugin'
@@ -52,7 +53,7 @@ function getPluginSubscription(
 ) {
     return new PluginOrchestrator(subscribers, {
         ...(options ?? {}),
-        tracerHandler,
+        eventsRegistry: eventsForTracer(tracerHandler),
     })
 }
 
@@ -114,7 +115,7 @@ describe('PluginOrchestrator', () => {
                 name: 'subscriber',
                 invoke: vi.fn().mockReturnValue(true),
                 storeOnActionSubscription: () => ({ store, callback })
-            }], { tracerHandler: { closeGroup, createTracer, startGroup } })
+            }], { eventsRegistry: eventsForTracer({ closeGroup, createTracer, startGroup }) })
 
             sub.plugin(createContext(store))
             const closedAfterPlugin = closeGroup.mock.calls.length
@@ -227,16 +228,11 @@ describe('PluginOrchestrator', () => {
         it('does not resolve group payloads when the tracer handler has no listeners', () => {
             const payload = vi.fn(() => ({ heavy: true }))
             const subscription = new PluginOrchestrator([], {
-                tracerHandler: {
-                    closeGroup: vi.fn(),
-                    createTracer,
-                    hasTraceListeners: () => false,
-                    startGroup: vi.fn()
-                }
+                eventsRegistry: createEventsRegistry()
             })
 
-                ; (subscription as any)._groups.start(payload, 'cart')
-                ; (subscription as any)._groups.end(payload, 'cart')
+                ; (subscription as any)._groups.start(payload, { $id: 'cart' })
+                ; (subscription as any)._groups.end(payload, { $id: 'cart' })
 
             expect(payload).not.toHaveBeenCalled()
         })
@@ -485,7 +481,6 @@ describe('PluginOrchestrator', () => {
             expect(() => pluginSub.plugin(mockContext)).not.toThrow()
             await Promise.resolve()
             expect(subscriber.invoke).toHaveBeenCalledWith(mockContext, expect.objectContaining({
-                createTracer,
                 eventsRegistry: expect.objectContaining({
                     createSubscriber: expect.any(Function),
                     emitter: expect.any(Object)
@@ -518,14 +513,12 @@ describe('PluginOrchestrator', () => {
             pluginSub.plugin(mockContext)
 
             expect(subscriber1.invoke).toHaveBeenCalledWith(mockContext, expect.objectContaining({
-                createTracer,
                 eventsRegistry: expect.objectContaining({
                     createSubscriber: expect.any(Function),
                     emitter: expect.any(Object)
                 })
             }))
             expect(subscriber2.invoke).toHaveBeenCalledWith(mockContext, expect.objectContaining({
-                createTracer,
                 eventsRegistry: expect.objectContaining({
                     createSubscriber: expect.any(Function),
                     emitter: expect.any(Object)
@@ -597,7 +590,6 @@ describe('PluginOrchestrator', () => {
             scheduledCallbacks[0]!()
 
             expect(subscriber.invoke).toHaveBeenCalledWith(mockContext, expect.objectContaining({
-                createTracer,
                 eventsRegistry: expect.objectContaining({
                     createSubscriber: expect.any(Function),
                     emitter: expect.any(Object)
@@ -620,7 +612,7 @@ describe('PluginOrchestrator', () => {
             pluginSub = new PluginOrchestrator([subscriber], {
                 runtimeEnvironment: 'client',
                 subscriberExecution: { deferred: { hydration: 'defer' } },
-                tracerHandler: { closeGroup, createTracer, startGroup }
+                eventsRegistry: eventsForTracer({ closeGroup, createTracer, startGroup })
             })
 
             pluginSub.plugin(createContext({
@@ -654,11 +646,11 @@ describe('PluginOrchestrator', () => {
             pluginSub = new PluginOrchestrator([subscriber], {
                 runtimeEnvironment: 'client',
                 subscriberExecution: { 'deferred-async': { hydration: 'defer' } },
-                tracerHandler: {
+                eventsRegistry: eventsForTracer({
                     closeGroup: vi.fn(() => order.push('close')),
                     createTracer,
                     startGroup: vi.fn(() => order.push('start'))
-                }
+                })
             })
 
             pluginSub.plugin(createContext({
@@ -698,11 +690,11 @@ describe('PluginOrchestrator', () => {
                     runtimeEnvironment: 'client',
                     deferredTraceGroupTimeout: 100,
                     subscriberExecution: { stuck: { hydration: 'defer' } },
-                    tracerHandler: {
+                    eventsRegistry: eventsForTracer({
                         closeGroup: vi.fn(() => order.push('close')),
                         createTracer: customTracer,
                         startGroup: vi.fn(() => order.push('start'))
-                    }
+                    })
                 })
 
                 sub.plugin(createContext({
@@ -1131,7 +1123,8 @@ describe('PluginOrchestrator', () => {
             scheduledCallbacks[0]!()
 
             expect(nestedInvoke).toHaveBeenCalledWith(
-                { store: baseStore, options: { storeOptions: {} } }
+                { store: baseStore, options: { storeOptions: {} } },
+                { eventsRegistry: expect.objectContaining({ emitter: expect.any(Object) }) }
             )
         })
 
@@ -1287,14 +1280,12 @@ describe('PluginOrchestrator', () => {
 
             expect(subscriber.invoke).toHaveBeenCalledTimes(2)
             expect(subscriber.invoke).toHaveBeenNthCalledWith(1, context1, expect.objectContaining({
-                createTracer,
                 eventsRegistry: expect.objectContaining({
                     createSubscriber: expect.any(Function),
                     emitter: expect.any(Object)
                 })
             }))
             expect(subscriber.invoke).toHaveBeenNthCalledWith(2, context2, expect.objectContaining({
-                createTracer,
                 eventsRegistry: expect.objectContaining({
                     createSubscriber: expect.any(Function),
                     emitter: expect.any(Object)
@@ -1397,10 +1388,11 @@ describe('PluginOrchestrator', () => {
 
         it('should invoke a nested subscription for each store when stores is a single-item array', () => {
             const nestedInvoke = vi.fn()
+            const rootInvoke = vi.fn().mockReturnValue(true)
             const extraStore = { $id: 'extra', storeOptions: { scoped: true } } as unknown as Store
             const subscriber: StoreSubscriberInterface = {
                 name: 'root',
-                invoke: vi.fn().mockReturnValue(true),
+                invoke: rootInvoke,
                 subscriptions: {
                     child: {
                         subscription: { name: 'child', invoke: nestedInvoke },
@@ -1422,6 +1414,8 @@ describe('PluginOrchestrator', () => {
 
             expect(nestedInvoke).toHaveBeenCalledTimes(2)
             expect(nestedInvoke.mock.calls[1]![0].store).toBe(extraStore)
+            expect(nestedInvoke.mock.calls[0]![1].eventsRegistry).toBe(nestedInvoke.mock.calls[1]![1].eventsRegistry)
+            expect(nestedInvoke.mock.calls[0]![1].eventsRegistry).toBe(rootInvoke.mock.calls[0]![1].eventsRegistry)
         })
 
         it('should deliver a deferred nested subscription through a subscriber-level hydration scheduler', () => {
@@ -1609,7 +1603,8 @@ describe('PluginOrchestrator', () => {
             expect(after).toHaveBeenCalledTimes(1)
             expect(onError).toHaveBeenCalledTimes(1)
             const beforePayload = events[0]
-            expect(beforePayload).toEqual({ action: 'run', args: [], invocationKey: expect.any(Symbol) })
+            expect(beforePayload).toEqual({ action: 'run', args: [], invocationKey: expect.any(Symbol),
+                actionId: 'event-action-store#1', groupId: 'event-action-store/onAction:run#1' })
             if (!beforePayload || typeof beforePayload !== 'object' || !('invocationKey' in beforePayload)) {
                 throw new Error('Missing action invocation key')
             }
@@ -1618,9 +1613,9 @@ describe('PluginOrchestrator', () => {
             after.mock.calls[0]![0]('result')
             onError.mock.calls[0]![0](failure)
             expect(events).toEqual([
-                { action: 'run', args: [], invocationKey },
-                { action: 'run', result: 'result', invocationKey },
-                { action: 'run', error: failure, invocationKey }
+                { action: 'run', args: [], invocationKey, actionId: 'event-action-store#1', groupId: 'event-action-store/onAction:run#1' },
+                { action: 'run', result: 'result', invocationKey, actionId: 'event-action-store#1', groupId: 'event-action-store/onAction:run#1/after' },
+                { action: 'run', error: failure, invocationKey, actionId: 'event-action-store#1', groupId: 'event-action-store/onAction:run#1/onError' }
             ])
             expect(afterCallback).toHaveBeenCalledTimes(withActionSubscriber ? 1 : 0)
             expect(errorCallback).toHaveBeenCalledTimes(withActionSubscriber ? 1 : 0)
@@ -1664,12 +1659,16 @@ describe('PluginOrchestrator', () => {
             expect(before).toHaveBeenCalledWith({
                 action: 'run',
                 args: [],
-                invocationKey: expect.any(Symbol)
+                invocationKey: expect.any(Symbol),
+                actionId: 'event-registration-error#1',
+                groupId: 'event-registration-error/onAction:run#1'
             })
             expect(onErrorEvent).toHaveBeenCalledWith({
                 action: 'run',
                 error: failure,
-                invocationKey: before.mock.calls[0]![0].invocationKey
+                invocationKey: before.mock.calls[0]![0].invocationKey,
+                actionId: 'event-registration-error#1',
+                groupId: 'event-registration-error/onAction:run#1'
             })
         })
 
@@ -1723,7 +1722,7 @@ describe('PluginOrchestrator', () => {
                 $onAction: vi.fn()
             } as unknown as Store
 
-            pluginSub.subscribers = [subscriber]
+            pluginSub = new PluginOrchestrator([subscriber])
             pluginSub.plugin({ store: mockStore, options: {} } as any)
 
             expect(mockStore.$onAction).not.toHaveBeenCalled()

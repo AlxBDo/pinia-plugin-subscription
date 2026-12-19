@@ -1,4 +1,7 @@
 import Tracer from '../system/Tracer'
+import TraceEventsAdapter from '../system/TraceEventsAdapter'
+import TraceGroupState from '../system/TraceGroupState'
+import { createEventsRegistry, PLUGIN_EVENTS, STORE_EVENTS, SUBSCRIBER_EVENTS } from 'pinia-plugin-subscription/helpers'
 import { createTraceJournal } from '../system/TraceJournal'
 import { createTraceListener } from './trace-listener'
 import type {
@@ -15,6 +18,7 @@ import type {
 } from '../types/trace'
 import { isProductionEnvironment } from '../utils/environment'
 import { createRedactor } from '../utils/redact'
+import type { Event } from 'pinia-plugin-subscription/types'
 
 
 const noop = () => { }
@@ -27,16 +31,15 @@ export function createTracerRegistry(
         : undefined
     const tracerSide = side ?? (typeof window === 'undefined' ? 'server' : 'client')
     const redactor = redact ? createRedactor(redact === true ? true : redact) : undefined
+    const eventsRegistry = createEventsRegistry()
+    let eventSubscriber: ReturnType<typeof eventsRegistry.createSubscriber> | undefined
 
     // Shared by reference with every Tracer: it must be mutated in place, never reassigned.
     const listeners: TraceListener[] = []
 
-    // Open groups per scope, innermost last: events emitted meanwhile by subscribers join the innermost one.
-    const openGroups = new Map<string, string[]>()
-    const currentGroupId = (scope?: string) => {
-        const stack = scope ? openGroups.get(scope) : undefined
-        return stack?.[stack.length - 1]
-    }
+    const groups = new TraceGroupState()
+    const currentGroupId = (scope?: string) => groups.current(scope)
+    const adapter = new TraceEventsAdapter(groups, listeners, { journal, redactor, side: tracerSide })
 
     /**
      * Registers a trace listener and returns its remover.
@@ -56,6 +59,7 @@ export function createTracerRegistry(
 
         const listener = createTraceListener(listenerDef, !!context, filterMode ?? 'every')
         listeners.push(listener)
+        connect()
 
         return () => {
             const index = listeners.indexOf(listener)
@@ -63,6 +67,7 @@ export function createTracerRegistry(
             if (index !== -1) {
                 listeners.splice(index, 1)
             }
+            if (!hasTraceListeners()) { disconnect() }
         }
     }
 
@@ -84,6 +89,7 @@ export function createTracerRegistry(
      */
     function clearTraceListeners(): void {
         listeners.length = 0
+        if (!journal) { disconnect() }
     }
 
     /**
@@ -94,33 +100,40 @@ export function createTracerRegistry(
         return listeners.length > 0 || !!journal
     }
 
-    function trackGroup(action: 'close' | 'open', { groupId, scope }: TraceEvent) {
-        if (!groupId || !scope) { return }
-
-        const stack = openGroups.get(scope) ?? []
-        if (action === 'open') {
-            stack.push(groupId)
-            openGroups.set(scope, stack)
-            return
-        }
-
-        const index = stack.lastIndexOf(groupId)
-        if (index >= 0) { stack.splice(index, 1) }
-        if (!stack.length) { openGroups.delete(scope) }
+    function disconnect(): void {
+        eventSubscriber?.unsubscribe()
+        eventSubscriber = undefined
+        groups.clear()
     }
 
+    function connect(): void {
+        if (!enabled || eventSubscriber || !hasTraceListeners()) { return }
+        const eventNames = [
+            PLUGIN_EVENTS.EXECUTION.START, PLUGIN_EVENTS.EXECUTION.END, PLUGIN_EVENTS.EXECUTION.ERROR,
+            STORE_EVENTS.ACTION_BEFORE, STORE_EVENTS.ACTION_AFTER, STORE_EVENTS.ACTION_ERROR,
+            STORE_EVENTS.ACTION_ON_ERROR, STORE_EVENTS.MUTATION, STORE_EVENTS.DISPOSE, SUBSCRIBER_EVENTS.INVOKED
+        ]
+        eventSubscriber = eventsRegistry.createSubscriber('devtools', [
+            { name: 'debug:*', subscribed: event => event.name.startsWith('debug:'), consume: adapter.consume },
+            ...eventNames.map(name => ({ name, subscribed: (event: Event) => event.name === name, consume: adapter.consume }))
+        ])
+    }
+
+    connect()
 
     return {
         addListener,
         addScopesListener,
         clearTraceListeners,
+        disconnect,
+        eventsRegistry,
         journal,
         tracerHandler: {
-            closeGroup: (payload: TraceEvent) => trackGroup('close', payload),
-            createTracer: (source: string, options: TracerOptions = {}) => new Tracer(source, listeners, { currentGroupId, journal, redactor, side: tracerSide, ...options }),
+            closeGroup: (payload: TraceEvent) => groups.end(payload),
+            createTracer: (source: string, options: TracerOptions = {}) => new Tracer(source, listeners, { currentGroupId, journal, redactor, side: tracerSide, ...options, eventEmitter: eventsRegistry.emitter }),
             hasTraceListeners,
             journal,
-            startGroup: (payload: TraceEvent) => trackGroup('open', payload)
+            startGroup: (payload: TraceEvent) => groups.start(payload)
         },
         hasTraceListeners
     }

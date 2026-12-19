@@ -36,7 +36,7 @@ export function createDemoApp(
 
     pinia.use(createPlugin(subscribers, {
         runtimeEnvironment,
-        tracerHandler: tracerRegistry.tracerHandler
+        eventsRegistry: tracerRegistry.eventsRegistry
     }))
 
     app.use(pinia)

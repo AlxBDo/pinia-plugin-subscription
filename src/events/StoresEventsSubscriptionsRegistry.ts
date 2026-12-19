@@ -1,10 +1,10 @@
-import { Store } from "pinia";
+import type { Store } from "pinia";
 
 /**
  * Registry for managing store event subscriptions.
  */
 export default class StoresEventsSubscriptionsRegistry {
-    private subscriptions: Map<Store, Set<string>> = new Map();
+    private subscriptions: Map<Store, Map<string, number>> = new Map();
 
 
     /**
@@ -14,9 +14,10 @@ export default class StoresEventsSubscriptionsRegistry {
      */
     public add(store: Store, event: string): void {
         if (!this.subscriptions.has(store)) {
-            this.subscriptions.set(store, new Set());
+            this.subscriptions.set(store, new Map());
         }
-        this.subscriptions.get(store)!.add(event);
+        const events = this.subscriptions.get(store)!
+        events.set(event, (events.get(event) ?? 0) + 1)
     }
 
     /**
@@ -48,8 +49,14 @@ export default class StoresEventsSubscriptionsRegistry {
      */
     public remove(store: Store, event: string): void {
         if (this.subscriptions.has(store)) {
-            this.subscriptions.get(store)!.delete(event);
-            if (this.subscriptions.get(store)!.size === 0) {
+            const events = this.subscriptions.get(store)!
+            const count = events.get(event) ?? 0
+            if (count > 1) {
+                events.set(event, count - 1)
+            } else {
+                events.delete(event)
+            }
+            if (events.size === 0) {
                 this.subscriptions.delete(store);
             }
         }

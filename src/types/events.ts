@@ -12,7 +12,11 @@ export interface Event {
 
 export type EventConstructorOptions = Omit<Event, 'name'>
 
-export type EventPayload<T = Record<string, unknown> | unknown[]> = () => T | T
+export type EventPayload<T = Record<string, unknown> | unknown[]> = T | (() => T)
+export type EventPayloadFactory = Extract<EventPayload, () => unknown>
+
+/** Deferred data attached to diagnostic events. */
+export type DebugPayload = Record<string, unknown> | (() => Record<string, unknown>)
 
 export interface EventRegistry {
     emitter: EventsEmitter

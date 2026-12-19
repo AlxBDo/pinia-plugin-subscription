@@ -19,17 +19,6 @@ export interface AnyObject {
 }
 
 export type {
-    TraceEvent,
-    TraceEventMetadata,
-    TraceHandler,
-    TraceLevel,
-    TracePayload,
-    TraceSide,
-    Tracer,
-    TracerHandler
-} from './trace'
-
-export type {
     CustomStore,
     DefineAStoreSetupContext,
     DefineAStoreSetupExtensions,
@@ -43,6 +32,7 @@ export type {
     PluginStoreOptions,
 } from './enhanced-store'
 export type { PluginOptions } from './plugin'
+export type { Event, EventPayload, EventRegistry, StoreEvent } from './events'
 export type {
     PluginOrchestrator,
     PluginOrchestratorOptions,

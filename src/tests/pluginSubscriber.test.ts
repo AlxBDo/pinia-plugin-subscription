@@ -4,7 +4,6 @@ import StoreSubscriber from '../subscribers/StoreSubscriber'
 import PluginOrchestrator from '../orchestration/PluginOrchestrator'
 import EnhancedStore from '../enhanced-store/EnhancedStore'
 import { createEventsRegistry } from '../factories/events-registry'
-import { createTestTracerRegistry } from './support/testTracer'
 
 function createContext(store: any): PiniaPluginContext {
     return {
@@ -137,10 +136,8 @@ describe('StoreSubscriber (abstract)', () => {
         expect(subscriber.pluginOptions).toEqual({ storeOptions: { optionA: 'valueA' } })
     })
 
-    it('creates and exposes the subscriber tracer and passes it to the store factory', () => {
-        const registry = createTestTracerRegistry()
-        const tracer = registry.tracerHandler.createTracer('my-plugin')
-        const createTracer = vi.fn(() => tracer)
+    it('passes the shared event registry to the store factory', () => {
+        const registry = createEventsRegistry()
         const instance = {
             getSubscriptions: vi.fn().mockReturnValue({}),
             storeSubscribe: undefined,
@@ -153,13 +150,10 @@ describe('StoreSubscriber (abstract)', () => {
         })()
 
         subscriber.invoke(createContext({ $state: {} }), {
-            createTracer,
-            eventsRegistry: createEventsRegistry(),
+            eventsRegistry: registry,
         })
 
-        expect(createTracer).toHaveBeenCalledWith('my-plugin')
-        expect(subscriber.tracer).toBe(tracer)
-        expect(createInstance.mock.calls[0]?.[1].createTracer?.()).toBe(tracer)
+        expect(createInstance.mock.calls[0]?.[1].eventsRegistry).toBe(registry)
     })
 
     it('should set and get subscriptions', () => {

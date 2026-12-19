@@ -1,5 +1,8 @@
 # Migrating from 0.2.1 to 1.0.0
 
+This is a historical guide. For the later event-registry tracing migration,
+see the [devtools migration guide](../packages/devtools/docs/tracing.md#migrating-from-tracerhandler).
+
 This guide covers application developers and authors of subscribers built
 on `pinia-plugin-subscription`. It compares the `v0.2.1` release with the
 1.0.0 API in this repository. Check the release notes and the compatibility

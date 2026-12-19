@@ -13,6 +13,7 @@ import type { StoreSubscriberInterface } from "../types/store-subscriber"
 import type ExecutionPolicy from "./ExecutionPolicy"
 import type StoreHooksRegistry from "../store-hooks/StoreHooksRegistry"
 import type TraceGroupHelper from "../tracing/TraceGroupHelper"
+import type { EventRegistry } from "../types/events"
 
 interface StoreSchedulingState {
     subscribersDelivered: Set<string>
@@ -24,6 +25,7 @@ interface StoreSchedulingState {
 /** Delivers subscriptions to plugins and tracks which subscribers/subscriptions already ran or are scheduled. */
 export default class SubscriberScheduler {
     private _groups: TraceGroupHelper
+    private _eventsRegistry: EventRegistry
     private _policy: ExecutionPolicy
     private _registry: StoreHooksRegistry
     private _reporter: TraceReporter
@@ -33,12 +35,14 @@ export default class SubscriberScheduler {
         policy: ExecutionPolicy,
         registry: StoreHooksRegistry,
         groups: TraceGroupHelper,
-        reporter: TraceReporter
+        reporter: TraceReporter,
+        eventsRegistry: EventRegistry
     ) {
         this._policy = policy
         this._registry = registry
         this._groups = groups
         this._reporter = reporter
+        this._eventsRegistry = eventsRegistry
     }
 
     clearStore(store: Store): void {
@@ -93,8 +97,8 @@ export default class SubscriberScheduler {
             // Deferred runs happen after plugin() closed its group: open one so their traces stay grouped by store
             const storeId = context.store.$id
             const groupId = traceGroups.pluginDeferred(storeId, subscriber.name, this._groups.nextSeq())
-            this._groups.start(() => ({ groupId, subscriber: subscriber.name }), storeId, 'subscriber:deferred')
-            const closeGroup = () => this._groups.end(() => ({ groupId }), storeId)
+            this._groups.start(() => ({ groupId, subscriber: subscriber.name }), context.store, 'subscriber:deferred')
+            const closeGroup = () => this._groups.end(() => ({ groupId }), context.store)
             let pending: Promise<unknown> | undefined
             try {
                 pending = execute(context, subscriber)
@@ -172,7 +176,8 @@ export default class SubscriberScheduler {
             }
 
             subscription.invoke(
-                { store, options: { ...options, ...pluginOptions } } as PiniaPluginContext
+                { store, options: { ...options, ...pluginOptions } } as PiniaPluginContext,
+                { eventsRegistry: this._eventsRegistry }
             )
             state.subscriptionsDelivered.add(this.defineSubscriptionKey(pluginName, store))
 
@@ -185,7 +190,7 @@ export default class SubscriberScheduler {
                             ...pluginOptions,
                             ...((store as AnyObject)?.storeOptions ?? {})
                         }
-                    } as PiniaPluginContext)
+                    } as PiniaPluginContext, { eventsRegistry: this._eventsRegistry })
                 )
             }
         } catch (e) {
