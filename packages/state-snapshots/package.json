@@ -1,6 +1,6 @@
 {
   "name": "pinia-plugin-state-snapshots",
-  "version": "1.0.1-beta.0",
+  "version": "1.0.1-beta.1",
   "type": "module",
   "sideEffects": false,
   "author": "Alexandre Bidaud <alexbidaud85@gmail.com> (https://github.com/AlxBDo)",
@@ -48,7 +48,7 @@
   },
   "peerDependencies": {
     "pinia": "^2.0.0 || ^3.0.0",
-    "pinia-plugin-subscription": ">1.0.2-beta.0",
+    "pinia-plugin-subscription": "^1.0.2-beta.0",
     "vue": "^3.0.0"
   },
   "peerDependenciesMeta": {
