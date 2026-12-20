@@ -5,6 +5,8 @@ export { default as EnhancedStore } from '../enhanced-store/EnhancedStore'
 export { getActionStoreKey, getStoreKeyPrefix, hasDeniedFirstChar } from '../utils/store'
 export { isEmpty } from '../utils/validation'
 export { createPluginSubscriber } from '../factories/plugin-subscriber'
+export { createEventsRegistry } from '../factories/events-registry'
+export { createEventPublisher } from '../factories/event-publisher'
 export {
     getDefineAStoreSetupContext,
     setEnhancedStore
@@ -14,4 +16,3 @@ export {
     STORE as STORE_EVENTS,
     SUBSCRIBER as SUBSCRIBER_EVENTS
 } from '../dictionaries/plugin-subscription-event'
-export { traceGroups } from '../tracing/trace-groups'

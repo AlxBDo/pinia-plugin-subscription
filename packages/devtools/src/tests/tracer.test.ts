@@ -84,13 +84,13 @@ describe('Tracer', () => {
             expect(payload).not.toHaveBeenCalled()
         })
 
-        it('does not resolve the payload when every filter rejects the event', () => {
+        it('resolves the payload before filtering so identifiers are available', () => {
             const payload = vi.fn(() => ({ heavy: true }))
             addListener({ filter: () => false, handler: () => { } })
 
                 ; (createTracer('Source')).debug('Mutation', 'store:mutation', payload)
 
-            expect(payload).not.toHaveBeenCalled()
+            expect(payload).toHaveBeenCalledOnce()
         })
 
         it('resolves the payload once a listener matches', () => {
@@ -183,6 +183,38 @@ describe('Tracer', () => {
 
             expect(collector.events).toHaveLength(1)
             expect(collector.events[0]!.scope).toBe('cart')
+        })
+
+        it('filters using group and action identifiers from a deferred payload', () => {
+            const handler = vi.fn()
+            const local = createTracerRegistry()
+            local.addListener({
+                filter: [
+                    { target: 'groupId', value: 'cart/onAction:add#1' },
+                    { target: 'actionId', value: 'cart#1' }
+                ],
+                handler
+            }, { context: false })
+            local.tracerHandler.createTracer('Store').debug('Action', 'action', () => ({
+                groupId: 'cart/onAction:add#1', actionId: 'cart#1', value: 42
+            }), 'cart')
+            expect(handler).toHaveBeenCalledOnce()
+            expect(handler).toHaveBeenCalledWith(expect.objectContaining({
+                groupId: 'cart/onAction:add#1', actionId: 'cart#1', payload: { value: 42 }
+            }))
+        })
+
+        it('publishes custom diagnostics on the shared event bus', () => {
+            const local = createTracerRegistry({ journal: true })
+            const handler = vi.fn()
+            const observer = local.eventsRegistry.createSubscriber('test')
+            observer.addSubscription('debug:example', handler)
+            local.tracerHandler.createTracer('custom').debug('Example', 'example', { value: 1, actionId: 'cart#1' }, 'cart')
+            expect(handler).toHaveBeenCalledOnce()
+            expect(handler.mock.calls[0]![0].payload()).toMatchObject({ actionId: 'cart#1', data: { value: 1 } })
+            expect(local.journal?.getEvents('cart')).toHaveLength(1)
+            observer.unsubscribe()
+            local.disconnect()
         })
 
         it('treats a throwing filter as non matching', () => {

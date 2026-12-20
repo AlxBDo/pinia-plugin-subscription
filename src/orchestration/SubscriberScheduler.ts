@@ -1,10 +1,9 @@
 import { getStoreInstanceScopedKey } from "../utils/store"
 import { isEmpty } from "../utils/validation"
-import { traceGroups } from "../tracing/trace-groups"
 
 import type { PiniaPluginContext, Store } from "pinia"
 import type { AnyObject } from "../types"
-import type { TraceReporter } from "../types/core"
+import type { EventReporter } from "../types/orchestration-events"
 import type {
     PluginOrchestrator,
     PluginSubscriptions
@@ -12,7 +11,9 @@ import type {
 import type { StoreSubscriberInterface } from "../types/store-subscriber"
 import type ExecutionPolicy from "./ExecutionPolicy"
 import type StoreHooksRegistry from "../store-hooks/StoreHooksRegistry"
-import type TraceGroupHelper from "../tracing/TraceGroupHelper"
+import type OperationLifecycle from "./OperationLifecycle"
+import type { Operation } from "../types/operation"
+import type { EventRegistry } from "../types/events"
 
 interface StoreSchedulingState {
     subscribersDelivered: Set<string>
@@ -23,22 +24,25 @@ interface StoreSchedulingState {
 
 /** Delivers subscriptions to plugins and tracks which subscribers/subscriptions already ran or are scheduled. */
 export default class SubscriberScheduler {
-    private _groups: TraceGroupHelper
+    private _operations: OperationLifecycle
+    private _eventsRegistry: EventRegistry
     private _policy: ExecutionPolicy
     private _registry: StoreHooksRegistry
-    private _reporter: TraceReporter
+    private _reporter: EventReporter
     private _stores: WeakMap<Store, StoreSchedulingState> = new WeakMap()
 
     constructor(
         policy: ExecutionPolicy,
         registry: StoreHooksRegistry,
-        groups: TraceGroupHelper,
-        reporter: TraceReporter
+        operations: OperationLifecycle,
+        reporter: EventReporter,
+        eventsRegistry: EventRegistry
     ) {
         this._policy = policy
         this._registry = registry
-        this._groups = groups
+        this._operations = operations
         this._reporter = reporter
+        this._eventsRegistry = eventsRegistry
     }
 
     clearStore(store: Store): void {
@@ -73,7 +77,7 @@ export default class SubscriberScheduler {
 
     /**
      * Schedules the subscriber execution once the store is hydrated.
-     * The execution is wrapped in a trace group, kept open until async hydration hooks settle.
+     * Reports execution boundaries until asynchronous hydration hooks settle.
      */
     queueSubscriberExecution(
         context: PiniaPluginContext,
@@ -90,20 +94,17 @@ export default class SubscriberScheduler {
             }
             this.getStoreState(context.store).subscribersScheduled.delete(subscriberKey)
 
-            // Deferred runs happen after plugin() closed its group: open one so their traces stay grouped by store
-            const storeId = context.store.$id
-            const groupId = traceGroups.pluginDeferred(storeId, subscriber.name, this._groups.nextSeq())
-            this._groups.start(() => ({ groupId, subscriber: subscriber.name }), storeId, 'subscriber:deferred')
-            const closeGroup = () => this._groups.end(() => ({ groupId }), storeId)
+            const operation: Operation = { kind: 'subscriber:deferred', subscriber: subscriber.name, sequence: this._operations.nextSeq() }
+            this._operations.start(operation, context.store, () => ({ subscriber: subscriber.name }))
+            const end = () => this._operations.end(operation, context.store)
             let pending: Promise<unknown> | undefined
             try {
                 pending = execute(context, subscriber)
             } finally {
-                // Keep the group open until async hydration hooks settle, so their traces stay inside it
                 if (pending) {
-                    this._groups.closeWhenSettled(pending, closeGroup, storeId, subscriber.name)
+                    this._operations.closeWhenSettled(pending, end, context.store, subscriber.name)
                 } else {
-                    closeGroup()
+                    end()
                 }
             }
         })
@@ -160,8 +161,8 @@ export default class SubscriberScheduler {
 
             const { subscription, subscriptionOptions, stores } = pluginSubscription
 
-            this._reporter.trace('Subscription:delivery', store.$id, () => ({
-                groupId: traceGroups.plugin(store.$id),
+            this._reporter.emit(store, 'subscription:delivery', () => ({
+                operation: { kind: 'plugin' },
                 pluginName,
                 subscription,
                 subscriptionOptions
@@ -172,7 +173,8 @@ export default class SubscriberScheduler {
             }
 
             subscription.invoke(
-                { store, options: { ...options, ...pluginOptions } } as PiniaPluginContext
+                { store, options: { ...options, ...pluginOptions } } as PiniaPluginContext,
+                { eventsRegistry: this._eventsRegistry }
             )
             state.subscriptionsDelivered.add(this.defineSubscriptionKey(pluginName, store))
 
@@ -185,11 +187,11 @@ export default class SubscriberScheduler {
                             ...pluginOptions,
                             ...((store as AnyObject)?.storeOptions ?? {})
                         }
-                    } as PiniaPluginContext)
+                    } as PiniaPluginContext, { eventsRegistry: this._eventsRegistry })
                 )
             }
         } catch (e) {
-            this._reporter.traceError('subscription:delivery', e, store.$id, () => ({ groupId: traceGroups.plugin(store.$id) }))
+            this._reporter.reportError(store, 'subscription:delivery', e, () => ({ operation: { kind: 'plugin' } }))
         }
     }
 

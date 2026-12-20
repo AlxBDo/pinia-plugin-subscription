@@ -30,7 +30,7 @@ describe('traceContext', () => {
                 return true
             }
         }
-        pinia.use(createPlugin([subscriber], { runtimeEnvironment: 'client', tracerHandler: registry.tracerHandler }))
+        pinia.use(createPlugin([subscriber], { runtimeEnvironment: 'client', eventsRegistry: registry.eventsRegistry }))
 
         defineAStoreCtx('extendedContextStore', () => ({ email: ref('a') }))()
 

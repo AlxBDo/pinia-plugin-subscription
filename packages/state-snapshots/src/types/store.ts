@@ -7,6 +7,11 @@ export interface RollbackActionParams {
     stateKeys?: CreateStateSnapshotKeys
 }
 
+export interface ActionEventPayload extends Record<string, unknown> {
+    action: string
+    invocationKey: symbol
+}
+
 export type RollbackAfterFailureParams = { [key: string]: CreateStateSnapshotKeys }
 
 export type ResetStoreCallback = (store?: Store) => void

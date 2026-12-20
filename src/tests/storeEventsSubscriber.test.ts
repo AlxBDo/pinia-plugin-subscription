@@ -2,8 +2,47 @@ import { describe, expect, it, vi } from 'vitest'
 import EventSubscription from '../events/EventsSubscription'
 import StoreEvent from '../events/StoreEvent'
 import { createEventsRegistry } from '../factories/events-registry'
+import { createEventPublisher } from '../factories/event-publisher'
+import type { Store } from 'pinia'
 
 describe('EventsSubscriber', () => {
+    it('publishes deferred events only to matching store instances', () => {
+        const registry = createEventsRegistry()
+        const firstStore = { $id: 'cart' } as Store
+        const secondStore = { $id: 'cart' } as Store
+        const first = createEventPublisher(registry, { source: 'plugin', store: firstStore })
+        const second = createEventPublisher(registry, { source: 'plugin', store: secondStore })
+        const payload = vi.fn(() => ({ value: 1 }))
+        expect(first.emit('ready', payload)).toBe(false)
+        expect(payload).not.toHaveBeenCalled()
+
+        const capture = vi.fn()
+        const all = registry.createSubscriber('all')
+        all.addSubscription('ready', capture)
+        expect(first.emit('ready', payload)).toBe(true)
+        const event = capture.mock.calls[0]![0]
+        expect(event).toMatchObject({ name: 'ready', source: 'plugin', scope: 'cart' })
+        const targeted = registry.createSubscriber('target')
+        const handler = vi.fn()
+        targeted.addSubscription('ready', handler, { instanceId: event.instanceId })
+        all.unsubscribe()
+        expect(second.emit('ready', payload)).toBe(false)
+        expect(first.emit('ready', payload)).toBe(true)
+        expect(handler).toHaveBeenCalledOnce()
+        expect(payload).not.toHaveBeenCalled()
+        targeted.unsubscribe()
+    })
+    it('keeps a store event registered until every owner removes it', () => {
+        const registry = createEventsRegistry().subscriptionsRegistry
+        const store = { $id: 'cart' } as Store
+        registry.add(store, 'created')
+        registry.add(store, 'created')
+        registry.remove(store, 'created')
+        expect(registry.has(store, 'created')).toBe(true)
+        registry.remove(store, 'created')
+        expect(registry.has(store, 'created')).toBe(false)
+    })
+
     it('forwards both the messenger contract and event adapter with their routing arguments', () => {
         const registry = createEventsRegistry()
         const send = vi.spyOn(registry.emitter.messenger, 'send')

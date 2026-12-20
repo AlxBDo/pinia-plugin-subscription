@@ -1,11 +1,11 @@
-import EventSubscription from '../events/EventsSubscription'
-import TraceableEmitter from './TraceableEmitter'
+import EventSubscription from './EventsSubscription'
+import EventPublisherBase from './EventPublisherBase'
 
 import type EventSubscriber from '../events/EventsSubscriber'
-import type { StoreEventConstructorOptions } from '../types/events'
+import type { StoreEvent, StoreEventConstructorOptions } from '../types/events'
 
 
-export default abstract class TraceableEventsSubscriber extends TraceableEmitter {
+export default abstract class EventSubscriberBase extends EventPublisherBase {
     protected _eventsSubscriber: EventSubscriber | undefined
 
     /**
@@ -33,7 +33,7 @@ export default abstract class TraceableEventsSubscriber extends TraceableEmitter
      */
     protected addEventSubscription(
         eventName: string,
-        consumer: (...args: any[]) => void | Promise<void>,
+        consumer: (event: StoreEvent) => void | Promise<void>,
         options?: StoreEventConstructorOptions,
     ): void {
         if (!this._eventsSubscriber) {

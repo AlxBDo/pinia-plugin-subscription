@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `rollbackAfterFailure: true` enables manual rollback without automatic snapshots; the subscriber's `rollbackAfterFailure` flag enables it for all stores.
 
 ### Changed
+- Publish generic diagnostic events without depending on core trace-group helpers.
 - The subscriber creates a per-store `StateSnapshots` wrapper only when `overrideReset` or `rollbackAfterFailure` is enabled. Manual rollback is no longer installed for stores without either option; reset callbacks are installed only with reset wrapping.
 - Uses `StoreSubscriber` and the shared store-event registry from `pinia-plugin-subscription`; see `package.json` for the declared peer dependency range.
 - Automatic rollback now logs restoration failures and preserves the original action error; manual rollback still propagates both errors in an `AggregateError`.

@@ -4,7 +4,6 @@ import type { EnhancedStoreOptions } from "./enhanced-store";
 import type { PluginOptions } from "./plugin";
 import type { PluginSubscriptions } from "./plugin-orchestrator";
 import type { StoreMutationSubscription, StoreOnActionSubscription } from "./store-hooks";
-import type { Tracer } from "./trace";
 
 type StoreConstructor<Instance extends EnhancedStore> = typeof EnhancedStore & {
     prototype: Instance
@@ -89,12 +88,6 @@ export interface StoreSubscriberInterface {
      * This is typically used to manage and respond to various plugin-specific events or changes.
      */
     subscriptions?: PluginSubscriptions
-
-    /**
-     * Tracer for the plugin subscriber.
-     * This is typically used for tracing and debugging purposes.
-     */
-    tracer?: Tracer
 
     /**
      * Callback to be executed after the hydration of the plugin subscriber.

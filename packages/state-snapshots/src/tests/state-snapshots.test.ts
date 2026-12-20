@@ -1,5 +1,5 @@
 import { createPinia, defineStore } from 'pinia'
-import { PluginOrchestrator } from 'pinia-plugin-subscription/helpers'
+import { createEventPublisher, createEventsRegistry, PluginOrchestrator, STORE_EVENTS } from 'pinia-plugin-subscription/helpers'
 import { createApp } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import StateSnapshots from '../core/StateSnapshots'
@@ -76,6 +76,27 @@ describe('StateSnapshotsSubscriberClass', () => {
 })
 
 describe('StateSnapshots', () => {
+    it('accepts direct action payloads and reports invalid ones', () => {
+        const context = createContext({ rollbackAfterFailure: { update: ['count'] } })
+        const eventsRegistry = createEventsRegistry()
+        new PluginOrchestrator([new StateSnapshotsSubscriberClass()], { eventsRegistry }).plugin(context)
+        const publisher = createEventPublisher(eventsRegistry, { source: 'test', store: context.store })
+        const invocationKey = Symbol('update')
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+        publisher.emit(STORE_EVENTS.ACTION_BEFORE, { action: 'update', invocationKey })
+        context.store.count = 42
+        publisher.emit(STORE_EVENTS.ACTION_ON_ERROR, { action: 'update', invocationKey, error: new Error('failed') })
+        expect(context.store.count).toBe(0)
+
+        publisher.emit(STORE_EVENTS.ACTION_BEFORE, { action: 'update' })
+        expect(log).toHaveBeenCalledWith(
+            '[EventSubscription] Error consuming event:',
+            expect.objectContaining({ message: `Invalid payload for event '${STORE_EVENTS.ACTION_BEFORE}'` })
+        )
+        context.store.$dispose()
+    })
+
     it('installs and rolls back independently for store instances with the same id', () => {
         const first = createContext({ rollbackAfterFailure: { update: ['count'] } })
         const second = createContext({ rollbackAfterFailure: { update: ['count'] } })

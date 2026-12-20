@@ -1,24 +1,32 @@
-import EventSubscription from '../events/EventsSubscription'
+import EventSubscription from './EventsSubscription'
 import { STORE } from '../dictionaries/plugin-subscription-event'
-import TraceableEventsSubscriber from './TraceableEventsSubscriber'
+import EventSubscriberBase from './EventSubscriberBase'
 import { getStoreInstanceId } from '../utils/store'
 
 import type { Store } from "pinia"
-import type { StoreEventConstructorOptions } from '../types/events'
+import type { StoreEvent, StoreEventConstructorOptions } from '../types/events'
 
 
 const storesOnDisposeCallbacks: WeakMap<Store, ((store: Store) => void)[]> = new WeakMap()
 
 
-export default abstract class TraceableStoreEventsSubscriber extends TraceableEventsSubscriber {
+export default abstract class StoreEventSubscriberBase extends EventSubscriberBase {
     protected abstract _store: Store
+    private _registeredEvents = new Set<string>()
+
+    private registerStoreEvent(eventName: string): void {
+        if (!this._registeredEvents.has(eventName) && this._eventsRegistry) {
+            this._registeredEvents.add(eventName)
+            this._eventsRegistry.subscriptionsRegistry.add(this._store, eventName)
+        }
+    }
 
     protected override addEventSubscription(
         eventName: string,
-        consumer: (...args: any[]) => void | Promise<void>,
+        consumer: (event: StoreEvent) => void | Promise<void>,
         options?: StoreEventConstructorOptions,
     ): void {
-        this._eventsRegistry?.subscriptionsRegistry.add(this._store, eventName)
+        this.registerStoreEvent(eventName)
         super.addEventSubscription(eventName, consumer, {
             ...(options ?? {}),
             scope: options?.scope ?? this._store.$id,
@@ -34,13 +42,14 @@ export default abstract class TraceableStoreEventsSubscriber extends TraceableEv
             if (!sub.scope) {
                 sub.instanceId = getStoreInstanceId(this._store)
             }
-            this._eventsRegistry?.subscriptionsRegistry.add(this._store, sub.name)
+            this.registerStoreEvent(sub.name)
         })
 
         super.initEventsSubscriber(id, eventSubscriptions)
         this.onDispose(() => {
             this._eventsSubscriber?.unsubscribe()
-            this._eventsRegistry?.subscriptionsRegistry.clear(this._store)
+            this._registeredEvents.forEach(name => this._eventsRegistry?.subscriptionsRegistry.remove(this._store, name))
+            this._registeredEvents.clear()
         })
     }
 
@@ -69,7 +78,7 @@ export default abstract class TraceableStoreEventsSubscriber extends TraceableEv
                     try {
                         callback?.(this._store)
                     } catch (error) {
-                        this.traceError("store:dispose:callback:error", error, this._store.$id)
+                        this.reportError(this._store, `debug:${this.name.toLowerCase()}:store:dispose:callback:error`, error)
                     }
                 })
             },

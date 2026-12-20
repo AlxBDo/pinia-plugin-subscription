@@ -53,7 +53,7 @@ Discover more compatible plugins on the [`pinia-plugin-subscription` GitHub topi
 
 ## Advanced Features
 
-- **Structured tracing:** the plugin and `EnhancedStore` emit typed trace events through an optional `tracerHandler`; without one, no trace events are emitted. See [Tracing](#tracing).
+- **Diagnostic events:** the plugin and `EnhancedStore` emit events on the shared event registry. The optional `pinia-plugin-subscription-devtools` turns them into traces; see its [tracing documentation](packages/devtools/docs/tracing.md).
 - **SSR and hydration control:** Configure whether each subscribed plugin runs on the server, the client, or only after client hydration.
 - **Lifecycle safety:** Internal hydration ordering is now guarded so `hydrate()` completes before `afterHydration()` and disposed stores do not retain stale subscriber metadata.
 
@@ -66,9 +66,10 @@ hooks to access the wrapper associated with that specific store.
 
 For subscriber authors, store action events are emitted even without a `storeOnActionSubscription`.
 The consumer receives an event; its `payload()` returns an object:
-`ACTION_BEFORE` has `{ action, args, invocationKey }`, `ACTION_AFTER` has
-`{ action, result, invocationKey }`, and `ACTION_ON_ERROR` has
-`{ action, error, invocationKey }`. When present, the symbol identifies one
+`ACTION_BEFORE` has `{ action, args, invocationKey, actionId, operation }`,
+`ACTION_AFTER` has `{ action, result, invocationKey, actionId, operation }`,
+and `ACTION_ON_ERROR` has `{ action, error, invocationKey, actionId, operation }`.
+Devtools derive group identifiers from operation metadata. When present, the symbol identifies one
 invocation; it may be `undefined` if the store has no event subscriber.
 Event subscribers cannot interrupt the emitter: synchronous failures and async
 rejections are reported with `console.error`, and other subscribers still run.
@@ -78,24 +79,40 @@ register event callbacks through protected helpers using the shared handler.
 The orchestrator clears those subscriptions when the store is disposed. See
 the [store events and tracing guide](docs/events-and-tracing.md#store-event-subscriptions).
 
-## Tracing
-
-The plugin only *emits* structured trace events; without a `tracerHandler` it emits nothing and costs nothing. Install [`pinia-plugin-subscription-devtools`](packages/devtools/) (usually as a development dependency) to consume them with filtered listeners, a per-store journal, payload redaction and an in-page panel:
-
-```bash
-npm install -D pinia-plugin-subscription-devtools
-```
+An application can supply a shared event registry to observe events from the
+first plugin invocation. Create a separate registry per application or SSR
+request and unsubscribe observers when they are no longer needed:
 
 ```ts
 import { createPlugin } from 'pinia-plugin-subscription'
-import { createTraceDevtools } from 'pinia-plugin-subscription-devtools'
+import { createEventsRegistry } from 'pinia-plugin-subscription/helpers'
 
-const { registry } = createTraceDevtools() // mounts the in-page panel in development browsers
-
-pinia.use(createPlugin(subscribers, { tracerHandler: registry.tracerHandler }))
+const eventsRegistry = createEventsRegistry()
+const observer = eventsRegistry.createSubscriber('lifecycle')
+observer.addSubscription('plugin:execution:start', event => {
+  console.log(event.name, event.scope)
+})
+pinia.use(createPlugin(subscribers, { eventsRegistry }))
+// Later: observer.unsubscribe()
 ```
 
-See the [Tracing documentation](packages/devtools/docs/tracing.md) for filtering, redaction, production safety, event shape and error reporting. Plugin authors only need the `Tracer` and `TracerHandler` types from `pinia-plugin-subscription/types`, and `createTracer` / `this.trace()` to emit events.
+Event payloads may contain sensitive application data; avoid logging them
+without filtering and redaction.
+
+For repeated emissions, bind a publisher to a source and store:
+
+```ts
+import { createEventPublisher } from 'pinia-plugin-subscription/helpers'
+
+const publisher = createEventPublisher(eventsRegistry, { source: 'my-plugin', store })
+publisher.emit('debug:my-plugin:ready', () => ({ ready: true }))
+```
+
+The publisher does not require devtools. Its payload factory is left unresolved
+when no subscriber consumes it; a store-bound publisher routes to that instance.
+Class-based plugins can use protected `emit(store, name, payload?)`
+and `reportError(store, name, error, payload?)`; the store supplies the scope
+and instance identity, and unhandled errors are logged.
 
 ## Documentation
 

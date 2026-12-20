@@ -5,7 +5,7 @@ export type SubscriberFactory = (...optionalArgs: unknown[]) => MessengerSubscri
 export type CreateSubscriberFactory = (messenger: Messenger) => SubscriberFactory
 
 export interface MessengerEmitter {
-    emit(channel: string, payload: unknown, scope?: string): void
+    emit(channel: string, payload: unknown, scope?: string): boolean
 }
 
 export interface MessengerProvider {
@@ -19,7 +19,7 @@ export interface MessengerRegistry {
 
 export interface MessengerSubscriber {
     id: string
-    receive(payload: unknown): void
+    receive(payload: unknown): boolean
     clear(): void
     unsubscribe(): void
 }

@@ -1,5 +1,5 @@
 import type { AnyObject } from '../types'
-import type { Tracer as TracerContract } from 'pinia-plugin-subscription/types'
+import type { Tracer as TracerContract } from '../types/core-trace'
 import type {
     TraceEvent,
     TraceEventMetadata,
@@ -26,22 +26,29 @@ function resolvePayload(payload: TracePayload): AnyObject | undefined {
 /**
  * Emits structured trace events.
  *
- * Nothing is allocated when no listener matches:
- * the payload is a factory resolved only once a consumer is known.
+ * Payload factories are resolved only when an event is observed, before filtering.
  */
 export default class Tracer implements TracerContract {
     private readonly _currentGroupId?: TracerOptions['currentGroupId']
+    private readonly _correlation?: TracerOptions['correlation']
+    private readonly _eventEmitter?: TracerOptions['eventEmitter']
+    private readonly _instanceId?: string
     private readonly _journal?: TraceJournal
     private readonly _listeners: TraceListener[] = []
     private readonly _redactor?: (payload: AnyObject) => AnyObject
+    private readonly _reportUnhandledErrors: boolean
     private _scope?: string
     private readonly _side: TraceSide
     private readonly _source: string
 
     constructor(source: string, listeners: TraceListener[], options: TracerOptions = {}) {
         this._currentGroupId = options.currentGroupId
+        this._correlation = options.correlation
+        this._eventEmitter = options.eventEmitter
+        this._instanceId = options.instanceId
         this._journal = options.journal
         this._redactor = options.redactor
+        this._reportUnhandledErrors = options.reportUnhandledErrors ?? true
         this._side = options.side ?? 'client'
         this._scope = options.scope
         this._source = source
@@ -61,12 +68,45 @@ export default class Tracer implements TracerContract {
     }
 
     debug(label: string, namespace: string, payload?: TracePayload, scope?: string): void {
-        this.emit('debug', label, namespace, payload, scope)
+        this.publish('debug', label, namespace, payload, scope)
     }
 
     /** Relays the error to matching listeners, or reports it when none match. */
     error(label: string, namespace: string, error: unknown, payload?: TracePayload, scope?: string): void {
-        this.emit('error', label, namespace, payload, scope, error)
+        this.publish('error', label, namespace, payload, scope, error)
+    }
+
+    private publish(level: TraceLevel, label: string, namespace: string, payload?: TracePayload, scope?: string, error?: unknown): void {
+        if (!this._eventEmitter) {
+            this.emit(level, label, namespace, payload, scope, error)
+            return
+        }
+        const name = `debug:${namespace}`
+        if (!this._eventEmitter.messenger.hasSubscribers(name, this._instanceId)) {
+            if (level === 'error') { console.error('Unhandled error trace event:', error) }
+            return
+        }
+        const delivered = this._eventEmitter.emitEvent({
+            name,
+            scope: scope ?? this._scope,
+            source: this._source,
+            instanceId: this._instanceId,
+            payload: () => {
+                const resolved = payload !== undefined ? resolvePayload(payload) : undefined
+                let actionId: unknown
+                let groupId: unknown
+                if (resolved) {
+                    try {
+                        actionId = Object.getOwnPropertyDescriptor(resolved, 'actionId')?.value
+                        groupId = Object.getOwnPropertyDescriptor(resolved, 'groupId')?.value
+                    } catch {
+                        // The consumer handles unreadable payloads during redaction.
+                    }
+                }
+                return { label, namespace, level, error, actionId, groupId, data: resolved }
+            }
+        })
+        if (!delivered && level === 'error') { console.error('Unhandled error trace event:', error) }
     }
 
     private resolveAndRedact(payload: TracePayload): AnyObject | undefined {
@@ -119,33 +159,34 @@ export default class Tracer implements TracerContract {
         error?: unknown
     ): void {
         if (this._listeners.length === 0 && !this._journal) {
-            if (level === 'error') {
+            if (level === 'error' && this._reportUnhandledErrors) {
                 console.error('Unhandled error trace event:', error)
             }
             return
         }
 
         const metadata = this.buildMetadata(level, label, namespace, scope)
+        const resolved = payload !== undefined ? this.resolveAndRedact(payload) : undefined
+        const { actionId, groupId: payloadGroupId, ...rest } = resolved ?? {}
+        const groupId = typeof this._correlation?.groupId === 'string' ? this._correlation.groupId : typeof payloadGroupId === 'string'
+            ? payloadGroupId
+            : this._currentGroupId?.(metadata.scope)
+        if (typeof this._correlation?.actionId === 'string') { metadata.actionId = this._correlation.actionId }
+        else if (typeof actionId === 'string') { metadata.actionId = actionId }
+        if (groupId !== undefined) { metadata.groupId = groupId }
         const matched = this._listeners.length ? this.matchListeners(metadata) : []
 
         if (matched.length === 0 && !this._journal) {
-            if (level === 'error') {
+            if (level === 'error' && this._reportUnhandledErrors) {
                 console.error('Unhandled error trace event:', error)
             }
             return
         }
 
-        const resolved = payload !== undefined ? this.resolveAndRedact(payload) : undefined
-        // `actionId` travels in the payload so that emitters need no extra argument, and is lifted to the event.
-        // `groupId` is lifted the same way; without one, the innermost open group of the scope applies.
-        const { actionId, groupId: payloadGroupId, ...rest } = resolved ?? {}
-        const groupId = typeof payloadGroupId === 'string'
-            ? payloadGroupId
-            : this._currentGroupId?.(metadata.scope)
         const lifted = typeof actionId === 'string' || typeof payloadGroupId === 'string'
         const event: TraceEvent = {
             ...metadata,
-            ...(typeof actionId === 'string' && { actionId }),
+            ...(metadata.actionId !== undefined && { actionId: metadata.actionId }),
             ...(groupId !== undefined && { groupId }),
             ...(error !== undefined && { error }),
             ...(resolved !== undefined && { payload: lifted ? rest : resolved }),
@@ -155,7 +196,7 @@ export default class Tracer implements TracerContract {
 
         this._journal?.append(event)
 
-        if (matched.length === 0 && level === 'error') {
+        if (matched.length === 0 && level === 'error' && this._reportUnhandledErrors) {
             console.error('Unhandled error trace event:', error)
         }
 

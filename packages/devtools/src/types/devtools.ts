@@ -30,7 +30,7 @@ export interface CreateTraceDevtoolsOptions extends TraceDevtoolsOptions {
 export interface TraceDevtools {
     /** Handle of the mounted panel. Only defined in a development browser. */
     handle?: TraceDevtoolsHandle
-    /** Registry whose `tracerHandler` is passed to the plugin. Payloads are redacted with the default keys. */
+    /** Registry whose `eventsRegistry` is passed to the plugin. Payloads are redacted with the default keys. */
     registry: TraceRegistry
 }
 

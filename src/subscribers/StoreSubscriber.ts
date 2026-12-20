@@ -1,4 +1,4 @@
-import TraceableEventsSubscriber from "../tracing/TraceableEventsSubscriber"
+import EventSubscriberBase from "../events/EventSubscriberBase"
 import EnhancedStore from "../enhanced-store/EnhancedStore";
 import type {
     CreateInstance,
@@ -14,7 +14,6 @@ import type {
     StoreMutationSubscription,
     StoreOnActionSubscription
 } from "../types/store-hooks";
-import type { Tracer } from "../types/trace";
 
 
 
@@ -25,7 +24,7 @@ import type { Tracer } from "../types/trace";
  * @param options Additional options for creating the store instance.
  * @returns The created store instance or undefined if creation fails.
  */
-export default abstract class StoreSubscriber<Instance extends EnhancedStore> extends TraceableEventsSubscriber implements StoreSubscriberInterface {
+export default abstract class StoreSubscriber<Instance extends EnhancedStore> extends EventSubscriberBase implements StoreSubscriberInterface {
     private _createInstance: CreateInstance<Instance>
     /** Options for the plugin subscriber's execution. */
     public execution?: PluginExecutionOptions
@@ -89,7 +88,7 @@ export default abstract class StoreSubscriber<Instance extends EnhancedStore> ex
 
 
     constructor(createInstanceFunction: CreateInstance<Instance>) {
-        super({ prefixLabelWithName: true })
+        super()
         this._createInstance = createInstanceFunction
     }
 
@@ -114,17 +113,15 @@ export default abstract class StoreSubscriber<Instance extends EnhancedStore> ex
     /**
      * Invokes the plugin subscriber with the given context and optional plugin options.
      * @param context The Pinia plugin context containing the store and options.
-     * @param pluginOptions Optional tracer factory and events handler.
+     * @param pluginOptions Optional shared events registry.
      * @returns True if the plugin was successfully invoked, otherwise false.
      */
     public invoke({ store, options }: PiniaPluginContext, pluginOptions?: PluginOptions): boolean {
-        this._tracer = pluginOptions?.createTracer ? pluginOptions.createTracer(this.name) : undefined
         this._eventsRegistry = pluginOptions?.eventsRegistry
 
         const optionsWithPlugin: EnhancedStoreOptions = {
             ...options,
             ...this.pluginOptions,
-            createTracer: this._tracer ? (() => (this._tracer as Tracer)) : undefined,
             eventsRegistry: this._eventsRegistry
         }
         const instance = 'customizeStore' in this._createInstance

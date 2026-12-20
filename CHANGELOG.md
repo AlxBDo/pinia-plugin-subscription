@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- Provide `createEventPublisher` to emit events for a source and optional store without a devtools dependency.
+- Allow applications to supply a shared events registry and register unscoped event observers before plugin execution.
+
+### Changed
+- **Breaking:** the core no longer accepts `tracerHandler` or supplies `createTracer`; diagnostics use the shared event registry. Replace protected `trace` / `traceError` with `emit(store, name, payload?)` / `reportError(store, name, error, payload?)`. See the devtools tracing migration guide.
+- **Breaking:** action events carry `actionId` and structured `operation` metadata instead of `groupId`. Trace group formatting and `traceGroups` move to devtools.
+- **Breaking:** rename `deferredTraceGroupTimeout` to `deferredOperationTimeout`; its default and timeout behavior are unchanged.
+- Nested subscriptions receive the same event registry as their parent.
+
+### Fixed
+- Type class-based event subscription callbacks as `StoreEvent` instead of `any`.
 
 ## [1.0.1]
 

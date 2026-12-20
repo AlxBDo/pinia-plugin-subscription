@@ -1,6 +1,7 @@
 import { describe, expect, it, beforeEach, vi } from 'vitest'
 import { ref, isRef } from 'vue'
-import { createTestTracerRegistry } from './support/testTracer'
+import { createTestTracerRegistry, eventsForTracer } from './support/testTracer'
+import { createEventsRegistry } from '../factories/events-registry'
 
 const { defineStoreMock, beforeReturnStoreMock } = vi.hoisted(() => ({
     beforeReturnStoreMock: vi.fn(),
@@ -30,13 +31,12 @@ vi.mock('pinia', async () => {
 import EnhancedStore from '../enhanced-store/EnhancedStore'
 import type { Store as PiniaStore } from 'pinia'
 import type { PluginStoreOptions, EnhancedStoreOptions, StoreOptions } from '../types'
-import type { TraceEvent } from '../types/trace'
+import type { TraceEvent } from '../../packages/devtools/src/types/core-trace'
 import { defineAStore, defineAStoreCtx } from '../enhanced-store/define-a-store'
 import { getDefineAStoreSetupContext } from '../enhanced-store/setup-context'
 
 const traceRegistry = createTestTracerRegistry()
 const { addListener, clearTraceListeners } = traceRegistry
-const createTracer = traceRegistry.tracerHandler.createTracer
 
 class StoreChild extends EnhancedStore {
     protected static override _requiredKeys?: string[] | undefined = ['test']
@@ -45,16 +45,16 @@ class StoreChild extends EnhancedStore {
         return this.hasDeniedFirstChar(value)
     }
 
-    public traceForTest(label: string, scope?: string, payload?: Parameters<StoreChild['trace']>[2], namespace?: string): void {
-        this.trace(label, scope, payload, namespace)
+    public traceForTest(label: string, payload?: Parameters<StoreChild['emit']>[2]): boolean {
+        return this.emit(this._store, `debug:store:${label.toLowerCase()}`, payload)
     }
 
     public traceErrorForTest(label: string, error: unknown): void {
-        this.traceError(label, error)
+        this.reportError(this._store, `debug:store:${label.toLowerCase()}`, error)
     }
 
-    public setTracePrefix(enabled: boolean): void {
-        this.traceOptions.prefixLabelWithName = enabled
+    public observe(eventName: string, handler: () => void): void {
+        this.addEventSubscription(eventName, handler)
     }
 }
 
@@ -85,7 +85,7 @@ describe('Store', () => {
             storeOptions: {
                 customOptions: {}
             } as StoreOptions,
-            createTracer: () => createTracer('Store')
+            eventsRegistry: eventsForTracer(traceRegistry.tracerHandler)
         }
 
         storeInstance = new EnhancedStore(mockPiniaStore, mockOptions)
@@ -270,13 +270,13 @@ describe('Store', () => {
             const collector: TraceEvent[] = []
             const remove = addListener({ filter: () => true, handler: (event) => { collector.push(event) } })
 
-            childStore.traceForTest('store:hydrate', mockPiniaStore.$id, () => ({ done: true }))
+            childStore.traceForTest('store:hydrate', () => ({ done: true }))
             remove()
 
             expect(collector).toHaveLength(1)
             expect(collector[0]).toMatchObject({
                 level: 'debug',
-                label: 'Store:store:hydrate',
+                label: 'store:store:hydrate',
                 namespace: 'store:store:hydrate',
                 payload: { done: true },
                 scope: mockPiniaStore.$id,
@@ -287,7 +287,7 @@ describe('Store', () => {
         it('does not resolve the payload when nothing listens', () => {
             const payload = vi.fn(() => ({ heavy: true }))
 
-            childStore.traceForTest('store:hydrate', mockPiniaStore.$id, payload)
+            new StoreChild(mockPiniaStore, {}).traceForTest('store:hydrate', payload)
 
             expect(payload).not.toHaveBeenCalled()
         })
@@ -303,18 +303,20 @@ describe('Store', () => {
             expect(collector[0]!.level).toBe('error')
         })
 
-        it('supports disabling the label prefix and overriding the namespace', () => {
-            const collector: TraceEvent[] = []
-            const remove = addListener({ handler: event => { collector.push(event) } })
-            childStore.setTracePrefix(false)
+        it('publishes errors as generic events without a trace envelope', () => {
+            const registry = createEventsRegistry()
+            const handler = vi.fn()
+            registry.createSubscriber('errors').addSubscription('debug:store:failure', handler)
+            const error = new Error('failed')
 
-            childStore.traceForTest('Mixed:Label', undefined, undefined, 'custom:namespace')
-            childStore.traceForTest('Mixed:Label')
-            remove()
+            new StoreChild(mockPiniaStore, { eventsRegistry: registry }).traceErrorForTest('failure', error)
 
-            expect(collector).toHaveLength(2)
-            expect(collector[0]).toMatchObject({ label: 'Mixed:Label', namespace: 'custom:namespace', scope: mockPiniaStore.$id })
-            expect(collector[1]).toMatchObject({ label: 'Mixed:Label', namespace: 'mixed:label', scope: mockPiniaStore.$id })
+            expect(handler).toHaveBeenCalledOnce()
+            expect(handler.mock.calls[0]![0]).toMatchObject({
+                name: 'debug:store:failure', scope: mockPiniaStore.$id,
+                source: 'Store', payloadFormat: 'error', error
+            })
+            expect(handler.mock.calls[0]![0].payload).toBeUndefined()
         })
 
         it('reports an error to the console when no tracer is configured', () => {
@@ -329,9 +331,62 @@ describe('Store', () => {
             }
         })
 
-        it('does not create a tracer when no factory is configured', () => {
+        it('reports an error when an event observer rejects it', () => {
+            const registry = createEventsRegistry()
+            registry.createSubscriber('other', [{ subscribed: () => false, consume: () => {} }])
+            const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+            const error = new Error('unhandled')
+            try {
+                new StoreChild(mockPiniaStore, { eventsRegistry: registry }).traceErrorForTest('failure', error)
+                expect(log).toHaveBeenCalledWith(error)
+            } finally {
+                log.mockRestore()
+            }
+        })
+
+        it('delivers diagnostics to the matching store instance subscriber', () => {
+            const registry = createEventsRegistry()
+            const observer = new StoreChild(mockPiniaStore, { eventsRegistry: registry })
+            const other = new StoreChild({ ...mockPiniaStore } as PiniaStore, { eventsRegistry: registry })
+            const handler = vi.fn()
+            observer.observe('debug:store:change', handler)
+
+            expect(other.traceForTest('change')).toBe(false)
+            expect(handler).not.toHaveBeenCalled()
+            expect(observer.traceForTest('change', { label: 'application data' })).toBe(true)
+            expect(handler).toHaveBeenCalledOnce()
+            expect(handler.mock.calls[0]![0]).toMatchObject({
+                scope: mockPiniaStore.$id, payloadFormat: 'data',
+                payload: { label: 'application data' }
+            })
+        })
+
+        it('reports an error when only another store instance observes it', () => {
+            const registry = createEventsRegistry()
+            const observer = new StoreChild(mockPiniaStore, { eventsRegistry: registry })
+            const other = new StoreChild({ ...mockPiniaStore } as PiniaStore, { eventsRegistry: registry })
+            const handler = vi.fn()
+            const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+            const error = new Error('unhandled')
+            observer.observe('debug:store:failure', handler)
+
+            try {
+                other.traceErrorForTest('failure', error)
+                expect(handler).not.toHaveBeenCalled()
+                expect(log).toHaveBeenCalledOnce()
+                expect(log).toHaveBeenCalledWith(error)
+
+                observer.traceErrorForTest('failure', error)
+                expect(handler).toHaveBeenCalledOnce()
+                expect(handler.mock.calls[0]![0]).toMatchObject({ payloadFormat: 'error', error })
+                expect(log).toHaveBeenCalledOnce()
+            } finally {
+                log.mockRestore()
+            }
+        })
+
+        it('allows diagnostics without an event registry', () => {
             const store = new StoreChild(mockPiniaStore, {})
-            expect(store.tracer).toBeUndefined()
             expect(() => store.traceForTest('unobserved')).not.toThrow()
         })
     })

@@ -75,9 +75,9 @@ describe('createTraceDevtools', () => {
         expect(document.getElementById(hostId)).toBeNull()
     })
 
-    it('provides a tracer handler the plugin accepts', () => {
+    it('provides an event registry the plugin accepts', () => {
         const { registry } = createTraceDevtools()
 
-        expect(() => createPlugin([], { tracerHandler: registry.tracerHandler })).not.toThrow()
+        expect(() => createPlugin([], { eventsRegistry: registry.eventsRegistry })).not.toThrow()
     })
 })

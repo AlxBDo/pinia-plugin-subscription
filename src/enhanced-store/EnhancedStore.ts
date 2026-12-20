@@ -1,5 +1,5 @@
 import { isRef, ref, toRef } from "vue"
-import TraceableStoreEventsSubscriber from "../tracing/TraceableStoreEventsSubscriber"
+import StoreEventSubscriberBase from "../events/StoreEventSubscriberBase"
 import { getDefineAStoreSetupContext, setEnhancedStore } from "../enhanced-store/setup-context"
 import { hasDeniedFirstChar } from "../utils/store"
 import { isEmpty } from "../utils/validation"
@@ -17,18 +17,16 @@ import type {
     StoreOnActionSubscriptionReturn
 } from "../types/store-hooks"
 import type { StoreOptions, StatePropertyValue } from "../types/store"
-import type { Tracer } from "../types/trace"
 
 /**
  * Base class for a Pinia store with enhanced capabilities.
- * Provides structured tracing, plugin subscriptions, and state management utilities.
+ * Provides event publishing, plugin subscriptions, and state management utilities.
  * @remarks
  * This class is intended to be extended by specific store implementations
- * that require enhanced capabilities such as structured tracing and plugin subscriptions.
+ * that require enhanced capabilities such as event publishing and plugin subscriptions.
  */
-export default class EnhancedStore extends TraceableStoreEventsSubscriber {
+export default class EnhancedStore extends StoreEventSubscriberBase {
     protected _name: string = 'Store'
-    private _createTracer?: () => Tracer
     private _onAction?: StoreOnActionSubscriptionCallback
     private _options: StoreOptions
     protected _store: PiniaStore
@@ -77,19 +75,6 @@ export default class EnhancedStore extends TraceableStoreEventsSubscriber {
     }
 
     /**
-     * Returns the structured trace emitter of this store.
-     * Built lazily and scoped to the wrapped Pinia store.
-     */
-    public override get tracer(): Tracer | undefined {
-        if (!this._tracer && this._createTracer) {
-            this._tracer = this._createTracer()
-            this._tracer.scope = this.store.$id
-        }
-
-        return this._tracer
-    }
-
-    /**
      * Constructs a new instance of the store.
      * @param store The Pinia store instance.
      * @param options The plugin store options and subscription options.
@@ -100,18 +85,18 @@ export default class EnhancedStore extends TraceableStoreEventsSubscriber {
      * @see PluginOrchestratorOptions
      */
     constructor(store: PiniaStore, options: EnhancedStoreOptions) {
-        super({ prefixLabelWithName: true })
+        super()
         this._options = options.storeOptions as StoreOptions
         this._store = store
         this.initializeEventsRegistry(options)
-        this.trace('instance:created', this.store.$id)
+        this.emit(this._store, 'debug:store:instance:created')
 
         if (this._options?.enhancedStore) {
             const ctx = getDefineAStoreSetupContext(this.store)
 
             if (ctx) {
                 setEnhancedStore(ctx, this.store)
-                this.trace('setup:enhancedStore:success', this.store.$id)
+                this.emit(this._store, 'debug:store:setup:enhancedstore:success')
             }
         }
     }
@@ -172,7 +157,7 @@ export default class EnhancedStore extends TraceableStoreEventsSubscriber {
                     instance.init()
                     instance.onStoreDispose()
                 } catch (error) {
-                    instance.traceError('plugin:initialization:failed', error, instance.store.$id)
+                    instance.reportError(instance._store, 'debug:store:plugin:initialization:failed', error)
                 }
                 return instance
             }
@@ -258,11 +243,10 @@ export default class EnhancedStore extends TraceableStoreEventsSubscriber {
     }
 
     /**
-     * Initializes the tracer for plugin subscriptions if the createTracer option is provided.
-     * @param options The plugin subscription options containing the createTracer function.
+     * Initializes the shared event registry.
+     * @param options The plugin subscription options.
      */
     private initializeEventsRegistry(options: EnhancedStoreOptions) {
-        this._createTracer = options?.createTracer
         this._eventsRegistry = options?.eventsRegistry
     }
 

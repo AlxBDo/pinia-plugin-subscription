@@ -25,8 +25,8 @@ registration and execution infrastructure:
 - **Configurable execution** — subscribers can declare their runtime
   environment (`client`, `server` or `both`) and whether they run immediately
   or after client hydration.
-- **Optional tracing** — the core emits structured events when a
-  `tracerHandler` is configured; a compatible tracing plugin can consume them.
+- **Optional tracing** — the core emits diagnostic events on the shared
+  registry; a compatible tracing package can consume them.
 - **Optional reset and rollback** — `pinia-plugin-state-snapshots` can add
   `$reset` to setup-style stores and restore configured state when an action
   fails. Reset wrapping is opt-in; it is not provided automatically to every
@@ -344,7 +344,7 @@ try {
 
 Tracing is provided by the separate `pinia-plugin-subscription-devtools`
 package (`npm install -D pinia-plugin-subscription-devtools`); the plugin
-emits nothing without it. See its
+can also emit events to other observers. See its
 [Tracing documentation](../packages/devtools/docs/tracing.md) for the full
 guide. Tracing is disabled by default in production builds and can mask
 sensitive payload keys with `createTracerRegistry({ redact: true })`.
@@ -367,7 +367,7 @@ traceGroupsRegistry.addListener({
 })
 
 pinia.use(createPlugin([myStoreSubscriber], {
-  tracerHandler: traceGroupsRegistry.tracerHandler
+  eventsRegistry: traceGroupsRegistry.eventsRegistry
 }))
 ```
 
@@ -415,7 +415,7 @@ export function createRequestApp(traceCriteria) {
 
   traceGroupsRegistry.addListener({ filter: traceCriteria, handler: logTrace })
   pinia.use(createPlugin(subscribers, {
-    tracerHandler: traceGroupsRegistry.tracerHandler
+    eventsRegistry: traceGroupsRegistry.eventsRegistry
   }))
   app.use(pinia)
 

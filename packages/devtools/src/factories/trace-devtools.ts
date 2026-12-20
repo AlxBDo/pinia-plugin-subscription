@@ -20,7 +20,7 @@ function importServerSnapshot(registry: TraceRegistry, serverSnapshotId: string 
 
 /**
  * Creates a journal-backed trace registry with redacted payloads and, in a development browser,
- * mounts the in-page panel. Pass `registry.tracerHandler` to `createPlugin()`.
+ * mounts the in-page panel. Pass `registry.eventsRegistry` to `createPlugin()`.
  *
  * An SSR journal snapshot found in a `<script type="application/json" id="pinia-traces">` element is imported.
  * Nothing is mounted on the server or in production builds.
