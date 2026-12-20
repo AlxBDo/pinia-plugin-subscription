@@ -4,7 +4,7 @@ import { createEventsSubscriber } from '../factories/events-subscriber'
 import { createMessengerRegistry } from '../factories/messenger-registry'
 import MessengerProvider from '../services/MessengerProvider'
 import type { Store } from 'pinia'
-import type { StoreEventsGateway } from '../types/core'
+import type { StoreEventsGateway } from '../types/orchestration-events'
 import type { StoreEvent } from '../types/events'
 
 class ProviderWithoutEmit extends MessengerProvider { }

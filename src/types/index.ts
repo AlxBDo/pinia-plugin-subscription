@@ -32,7 +32,7 @@ export type {
     PluginStoreOptions,
 } from './enhanced-store'
 export type { PluginOptions } from './plugin'
-export type { Event, EventPayload, EventRegistry, StoreEvent } from './events'
+export type { Event, EventPayload, EventPublisher, EventPublisherOptions, EventRegistry, StoreEvent } from './events'
 export type {
     PluginOrchestrator,
     PluginOrchestratorOptions,

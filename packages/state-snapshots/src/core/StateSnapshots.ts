@@ -2,17 +2,30 @@ import {
     getActionStoreKey,
     hasDeniedFirstChar,
     EnhancedStore,
-    STORE_EVENTS,
-    traceGroups
+    STORE_EVENTS
 } from 'pinia-plugin-subscription/helpers'
 import { createStateSnapshot, restoreStateSnapshot } from "../factories/state-snapshot"
 import { deepClone } from '../utils/deep-clone'
 
 import type { StateTree, Store as PiniaStore, PiniaPluginContext } from 'pinia'
 import type { } from 'pinia-plugin-subscription'
-import type { AnyObject } from 'pinia-plugin-subscription/types'
+import type { AnyObject, StoreEvent } from 'pinia-plugin-subscription/types'
 import type { CreateStateSnapshotKeys, StateSnapshot } from '../types/plugin'
-import type { RollbackActionParams } from '../types/store'
+import type { ActionEventPayload, RollbackActionParams } from '../types/store'
+
+function isActionEventPayload(payload: unknown): payload is ActionEventPayload {
+    return !!payload && typeof payload === 'object' && !Array.isArray(payload)
+        && 'action' in payload && typeof payload.action === 'string'
+        && 'invocationKey' in payload && typeof payload.invocationKey === 'symbol'
+}
+
+function getActionEventPayload(event: StoreEvent): ActionEventPayload {
+    const payload = typeof event.payload === 'function' ? event.payload() : event.payload
+    if (!isActionEventPayload(payload)) {
+        throw new TypeError(`Invalid payload for event '${event.name}'`)
+    }
+    return payload
+}
 
 
 /**
@@ -91,12 +104,11 @@ export default class StateSnapshots extends EnhancedStore {
     }
 
     private addRollbackStoreEventsSubscriber(store: PiniaStore) {
-        let invokationCount = 0
-        const patchStoreAndRemoveSnapshot = (actionName: string, error: unknown, snapshotKey: symbol) => {
+        const patchStoreAndRemoveSnapshot = (actionName: string, error: unknown, snapshotKey: symbol, operation: unknown, actionId: unknown) => {
             try {
                 this.patchStore(snapshotKey, store)
-                this.trace(`${actionName}:store:patched`, store.$id, () => ({
-                    groupId: traceGroups.onActionError(store.$id, actionName, ++invokationCount)
+                this.emit(store, `debug:statesnapshots:${actionName.toLowerCase()}:store:patched`, () => ({
+                    operation, actionId
                 }))
             } catch (restoreError) {
                 throw new AggregateError([error, restoreError], `Failed to restore snapshot for action '${actionName}'`)
@@ -106,20 +118,20 @@ export default class StateSnapshots extends EnhancedStore {
         }
 
         this.addEventSubscription(STORE_EVENTS.ACTION_BEFORE, event => {
-            const { action, invocationKey } = event.payload?.()
+            const { action, invocationKey } = getActionEventPayload(event)
             this.tryCreateStateSnapshot(store, action, () => this.createStateSnapshot(store, action, invocationKey))
         })
         this.addEventSubscription(STORE_EVENTS.ACTION_AFTER, event => {
-            const { invocationKey } = event.payload?.()
+            const { invocationKey } = getActionEventPayload(event)
             this.removeStateSnapshot(invocationKey)
         })
         this.addEventSubscription(STORE_EVENTS.ACTION_ERROR, event => {
-            const { invocationKey } = event.payload?.()
+            const { invocationKey } = getActionEventPayload(event)
             this.removeStateSnapshot(invocationKey)
         })
         this.addEventSubscription(STORE_EVENTS.ACTION_ON_ERROR, event => {
-            const { action, error, invocationKey } = event.payload?.()
-            patchStoreAndRemoveSnapshot(action, error, invocationKey)
+            const { action, error, invocationKey, operation, actionId } = getActionEventPayload(event)
+            patchStoreAndRemoveSnapshot(action, error, invocationKey, operation, actionId)
         })
     }
 
@@ -186,7 +198,7 @@ export default class StateSnapshots extends EnhancedStore {
         try {
             safeState = deepClone(initState)
         } catch (error) {
-            this.traceError('store:reset:rewrite:error', error, store.$id)
+            this.reportError(store, 'debug:statesnapshots:store:reset:rewrite:error', error)
             console.error(
                 `Failed to capture initial reset state for store '${store.$id}'; the store's existing reset method was preserved.`,
                 error
@@ -197,14 +209,14 @@ export default class StateSnapshots extends EnhancedStore {
         store.$reset = () => {
             const state = deepClone(safeState)
             store.$patch(state)
-            this.trace('store:$reset:store:patched', store.$id, () => ({
+            this.emit(store, 'debug:statesnapshots:store:$reset:store:patched', () => ({
                 state,
-                groupId: traceGroups.reset(store.$id, ++callId)
+                operation: { kind: 'store:reset', sequence: ++callId }
             }))
             if (Array.isArray(store._resetStoreCallbacks) && store._resetStoreCallbacks.length > 0) {
-                this.trace('store:$reset:execute:callbacks', store.$id, () => ({
+                this.emit(store, 'debug:statesnapshots:store:$reset:execute:callbacks', () => ({
                     callbacks: store._resetStoreCallbacks.length,
-                    groupId: traceGroups.reset(store.$id, ++callId)
+                    operation: { kind: 'store:reset', sequence: ++callId }
                 }))
                 store._resetStoreCallbacks.forEach(
                     callback => {
@@ -213,8 +225,8 @@ export default class StateSnapshots extends EnhancedStore {
                                 callback(store)
                             }
                         } catch (error) {
-                            this.traceError('store:reset:rewrite:callback:error', error, store.$id, () => ({
-                                groupId: traceGroups.reset(store.$id, ++callErrorId)
+                            this.reportError(store, 'debug:statesnapshots:store:reset:rewrite:callback:error', error, () => ({
+                                operation: { kind: 'store:reset', sequence: ++callErrorId }
                             }))
                             console.error(`Error occurred while executing reset callbacks for store '${store.$id}':`, error)
                         }

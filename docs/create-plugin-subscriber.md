@@ -5,19 +5,18 @@ a class. It is a good fit when the plugin's behavior can be implemented in the
 `invoke()` callback and optional lifecycle or subscription properties.
 
 ```ts
-import { createPluginSubscriber } from 'pinia-plugin-subscription/helpers'
+import { createEventPublisher, createPluginSubscriber } from 'pinia-plugin-subscription/helpers'
 
 export const myStoreSubscriber = createPluginSubscriber(
   'my-plugin',
   (context, pluginOptions) => {
     console.log('store registered', context.store.$id)
-    pluginOptions?.eventsRegistry?.emitter.emitEvent({
-      name: 'debug:my-plugin:registered',
-      scope: context.store.$id,
-      source: 'my-plugin',
-      payload: () => ({ label: 'Store registered', namespace: 'my-plugin:registered',
-        data: { storeId: context.store.$id } })
-    })
+    if (pluginOptions?.eventsRegistry) {
+      const publisher = createEventPublisher(pluginOptions.eventsRegistry, {
+        source: 'my-plugin', store: context.store
+      })
+      publisher.emit('debug:my-plugin:registered', () => ({ storeId: context.store.$id }))
+    }
     return true
   }
 )

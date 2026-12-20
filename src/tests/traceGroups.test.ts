@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { traceGroups } from '../tracing/trace-groups'
+import { traceGroups } from '../../packages/devtools/src/utils/trace-group-ids'
 
 describe('traceGroups', () => {
     it('builds group ids as paths, after and onError being sub-groups of their onAction', () => {

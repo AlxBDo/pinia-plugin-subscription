@@ -2,10 +2,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { createPinia, defineStore } from 'pinia'
 import { createApp, nextTick } from 'vue'
 import { createPlugin } from 'pinia-plugin-subscription'
+import { createEventPublisher, EnhancedStore } from 'pinia-plugin-subscription/helpers'
 import { createTracerRegistry } from '../factories/trace-registry'
 import { createTraceJournal } from '../system/TraceJournal'
 
 import type { TraceEvent } from '../types/trace'
+import type { EventPublisher } from 'pinia-plugin-subscription/types'
 
 function event(partial: Partial<TraceEvent>): TraceEvent {
     return { label: 'L', level: 'debug', namespace: 'ns', source: 'S', timestamp: 0, ...partial }
@@ -78,6 +80,130 @@ describe('TraceJournal', () => {
 })
 
 describe('registry journal', () => {
+    it('records generic debug events published by a plugin without devtools dependencies', () => {
+        const registry = createTracerRegistry({ journal: true, redact: true })
+        const pinia = createPinia()
+        const store = defineStore('cart', {})(pinia)
+        const publisher = createEventPublisher(registry.eventsRegistry, { source: 'plugin', store })
+        publisher.emit('debug:plugin:ready', () => ({ ready: true, password: 'secret', label: 'value', namespace: 'value' }))
+        expect(registry.journal!.getEvents('cart')).toEqual([
+            expect.objectContaining({
+                source: 'plugin', namespace: 'plugin:ready', label: 'plugin:ready',
+                payload: { ready: true, password: '[REDACTED]', label: 'value', namespace: 'value' }
+            })
+        ])
+        publisher.emit('debug:plugin:list', () => [{ token: 'secret' }])
+        expect(registry.journal!.getEvents('cart')[1]).toMatchObject({
+            namespace: 'plugin:list', payload: { value: [{ token: '[REDACTED]' }] }
+        })
+        publisher.emit('debug:plugin:explicit', () => ({
+            operation: { kind: 'store:action', action: 'add', sequence: 1 }, groupId: 'cart/custom'
+        }))
+        expect(registry.journal!.getEvents('cart')[2]?.groupId).toBe('cart/custom')
+        const hostile = new Proxy({ token: 'secret' }, { ownKeys() { throw new Error('unreadable') } })
+        publisher.emit('debug:plugin:hostile', () => hostile)
+        expect(registry.journal!.getEvents('cart')[3]?.payload).toEqual({ __traceRedactionError: 'unreadable' })
+        registry.disconnect()
+    })
+
+    it('correlates a store-bound generic event with the active action', () => {
+        const registry = createTracerRegistry({ journal: true })
+        const pinia = createPinia()
+        let publisher: EventPublisher | undefined
+        pinia.use(createPlugin([{
+            name: 'plugin',
+            invoke: ({ store }, options) => {
+                if (!options?.eventsRegistry) { throw new Error('Missing event registry') }
+                publisher = createEventPublisher(options.eventsRegistry, { source: 'plugin', store })
+                return true
+            }
+        }], { eventsRegistry: registry.eventsRegistry }))
+        createApp({}).use(pinia)
+        const store = defineStore('cart-generic', {
+            actions: { add() { publisher?.emit('debug:plugin:add', () => ({ value: 1 })) } }
+        })(pinia)
+
+        store.add()
+        const events = registry.journal!.getEvents('cart-generic')
+        const before = events.find(event => event.namespace.endsWith('store:action:before'))
+        expect(events.find(event => event.namespace === 'plugin:add')?.groupId).toBe(before?.groupId)
+        expect(before?.groupId).toBeDefined()
+        store.$dispose()
+        registry.disconnect()
+    })
+
+    it('filters and redacts generic error events using their operation and action identifiers', () => {
+        const registry = createTracerRegistry({ redact: true })
+        const seen: TraceEvent[] = []
+        registry.addListener({
+            filter: event => event.groupId === 'cart/onAction:add#7' && event.actionId === 'cart#7',
+            handler: event => { seen.push(event) }
+        }, { context: false })
+        const store = defineStore('cart', {})(createPinia())
+        class PluginStore extends EnhancedStore {
+            fail(error: Error): void {
+                this.reportError(this._store, 'debug:plugin:failed', error, () => ({
+                    operation: { kind: 'store:action', action: 'add', sequence: 7 },
+                    actionId: 'cart#7', token: 'secret'
+                }))
+            }
+        }
+        const error = new Error('failed')
+        new PluginStore(store, { eventsRegistry: registry.eventsRegistry }).fail(error)
+
+        expect(seen).toHaveLength(1)
+        expect(seen[0]).toMatchObject({
+            level: 'error', error, namespace: 'plugin:failed', groupId: 'cart/onAction:add#7',
+            actionId: 'cart#7', payload: { token: '[REDACTED]' }
+        })
+        registry.disconnect()
+    })
+
+    it('keeps real overlapping actions isolated for stores sharing an id', () => {
+        const registry = createTracerRegistry({ journal: true })
+        const publishers = new Map<object, EventPublisher>()
+        const plugin = createPlugin([{
+            name: 'plugin',
+            invoke: ({ store }, options) => {
+                if (!options?.eventsRegistry) { throw new Error('Missing event registry') }
+                publishers.set(store, createEventPublisher(options.eventsRegistry, { source: 'plugin', store }))
+                return true
+            }
+        }], { eventsRegistry: registry.eventsRegistry })
+        const firstPinia = createPinia()
+        const secondPinia = createPinia()
+        firstPinia.use(plugin)
+        secondPinia.use(plugin)
+        createApp({}).use(firstPinia)
+        createApp({}).use(secondPinia)
+        let runSecond = () => {}
+        const useCart = defineStore('cart', {
+            actions: {
+                first() { runSecond() },
+                second(firstStore: object) {
+                    publishers.get(firstStore)?.emit('debug:plugin:first')
+                    publishers.get(this)?.emit('debug:plugin:second')
+                }
+            }
+        })
+        const first = useCart(firstPinia)
+        const second = useCart(secondPinia)
+        runSecond = () => second.second(first)
+        first.first()
+
+        const events = registry.journal!.getEvents('cart')
+        const firstGroup = events.find(event => event.namespace.endsWith('store:action:before') && event.payload?.action === 'first')?.groupId
+        const secondGroup = events.find(event => event.namespace.endsWith('store:action:before') && event.payload?.action === 'second')?.groupId
+        expect(firstGroup).toBeDefined()
+        expect(secondGroup).toBeDefined()
+        expect(firstGroup).not.toBe(secondGroup)
+        expect(events.find(event => event.namespace === 'plugin:first')?.groupId).toBe(firstGroup)
+        expect(events.find(event => event.namespace === 'plugin:second')?.groupId).toBe(secondGroup)
+        first.$dispose()
+        second.$dispose()
+        registry.disconnect()
+    })
+
     it('is undefined unless enabled, and when the registry is disabled', () => {
         expect(createTracerRegistry().journal).toBeUndefined()
         expect(createTracerRegistry({ enabled: false, journal: true }).journal).toBeUndefined()

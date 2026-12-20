@@ -53,7 +53,7 @@ Discover more compatible plugins on the [`pinia-plugin-subscription` GitHub topi
 
 ## Advanced Features
 
-- **Structured tracing:** the plugin and `EnhancedStore` emit diagnostic events on the shared event registry. The optional devtools turn them into traces. See [Tracing](#tracing).
+- **Diagnostic events:** the plugin and `EnhancedStore` emit events on the shared event registry. The optional `pinia-plugin-subscription-devtools` turns them into traces; see its [tracing documentation](packages/devtools/docs/tracing.md).
 - **SSR and hydration control:** Configure whether each subscribed plugin runs on the server, the client, or only after client hydration.
 - **Lifecycle safety:** Internal hydration ordering is now guarded so `hydrate()` completes before `afterHydration()` and disposed stores do not retain stale subscriber metadata.
 
@@ -66,9 +66,10 @@ hooks to access the wrapper associated with that specific store.
 
 For subscriber authors, store action events are emitted even without a `storeOnActionSubscription`.
 The consumer receives an event; its `payload()` returns an object:
-`ACTION_BEFORE` has `{ action, args, invocationKey }`, `ACTION_AFTER` has
-`{ action, result, invocationKey }`, and `ACTION_ON_ERROR` has
-`{ action, error, invocationKey }`. When present, the symbol identifies one
+`ACTION_BEFORE` has `{ action, args, invocationKey, actionId, operation }`,
+`ACTION_AFTER` has `{ action, result, invocationKey, actionId, operation }`,
+and `ACTION_ON_ERROR` has `{ action, error, invocationKey, actionId, operation }`.
+Devtools derive group identifiers from operation metadata. When present, the symbol identifies one
 invocation; it may be `undefined` if the store has no event subscriber.
 Event subscribers cannot interrupt the emitter: synchronous failures and async
 rejections are reported with `console.error`, and other subscribers still run.
@@ -98,24 +99,20 @@ pinia.use(createPlugin(subscribers, { eventsRegistry }))
 Event payloads may contain sensitive application data; avoid logging them
 without filtering and redaction.
 
-## Tracing
-
-The plugin emits diagnostic events on its event registry when observed. Install [`pinia-plugin-subscription-devtools`](packages/devtools/) (usually as a development dependency) to consume them with filtered listeners, a per-store journal, payload redaction and an in-page panel:
-
-```bash
-npm install -D pinia-plugin-subscription-devtools
-```
+For repeated emissions, bind a publisher to a source and store:
 
 ```ts
-import { createPlugin } from 'pinia-plugin-subscription'
-import { createTraceDevtools } from 'pinia-plugin-subscription-devtools'
+import { createEventPublisher } from 'pinia-plugin-subscription/helpers'
 
-const { registry } = createTraceDevtools() // mounts the in-page panel in development browsers
-
-pinia.use(createPlugin(subscribers, { eventsRegistry: registry.eventsRegistry }))
+const publisher = createEventPublisher(eventsRegistry, { source: 'my-plugin', store })
+publisher.emit('debug:my-plugin:ready', () => ({ ready: true }))
 ```
 
-See the [Tracing documentation](packages/devtools/docs/tracing.md) for filtering, redaction, production safety, migration, event shape and error reporting.
+The publisher does not require devtools. Its payload factory is left unresolved
+when no subscriber consumes it; a store-bound publisher routes to that instance.
+Class-based plugins can use protected `emit(store, name, payload?)`
+and `reportError(store, name, error, payload?)`; the store supplies the scope
+and instance identity, and unhandled errors are logged.
 
 ## Documentation
 

@@ -111,11 +111,11 @@ describe('environment-aware hydration traces', () => {
             subscribed: event => event.name.startsWith('debug:'),
             consume: event => {
                 const payload = typeof event.payload === 'function' ? event.payload() : event.payload
-                if (!payload || Array.isArray(payload)) { return }
-                if (payload.level === 'error') {
-                    tracer.error(payload.label, payload.namespace, payload.error, payload.data, event.scope)
+                const namespace = event.name.slice('debug:'.length)
+                if (event.payloadFormat === 'error') {
+                    tracer.error(namespace, namespace, event.error, payload, event.scope)
                 } else {
-                    tracer.debug(payload.label, payload.namespace, payload.data, event.scope)
+                    tracer.debug(namespace, namespace, payload, event.scope)
                 }
             }
         }])
@@ -152,7 +152,7 @@ describe('environment-aware hydration traces', () => {
         await expect(subscriber.hydrate?.(context)).rejects.toBe(error)
 
         expect(tracer.error).toHaveBeenCalledWith(
-            'VisitorEnvironmentStore:server:hydrate',
+            'visitorenvironmentstore:server:hydrate',
             'visitorenvironmentstore:server:hydrate',
             error,
             undefined,

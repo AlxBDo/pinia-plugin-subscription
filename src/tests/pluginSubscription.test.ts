@@ -231,8 +231,8 @@ describe('PluginOrchestrator', () => {
                 eventsRegistry: createEventsRegistry()
             })
 
-                ; (subscription as any)._groups.start(payload, { $id: 'cart' })
-                ; (subscription as any)._groups.end(payload, { $id: 'cart' })
+                ; (subscription as any)._operations.start({ kind: 'plugin' }, { $id: 'cart' }, payload)
+                ; (subscription as any)._operations.end({ kind: 'plugin' }, { $id: 'cart' })
 
             expect(payload).not.toHaveBeenCalled()
         })
@@ -688,7 +688,7 @@ describe('PluginOrchestrator', () => {
 
                 const sub = new PluginOrchestrator([subscriber], {
                     runtimeEnvironment: 'client',
-                    deferredTraceGroupTimeout: 100,
+                    deferredOperationTimeout: 100,
                     subscriberExecution: { stuck: { hydration: 'defer' } },
                     eventsRegistry: eventsForTracer({
                         closeGroup: vi.fn(() => order.push('close')),
@@ -1604,7 +1604,7 @@ describe('PluginOrchestrator', () => {
             expect(onError).toHaveBeenCalledTimes(1)
             const beforePayload = events[0]
             expect(beforePayload).toEqual({ action: 'run', args: [], invocationKey: expect.any(Symbol),
-                actionId: 'event-action-store#1', groupId: 'event-action-store/onAction:run#1' })
+                actionId: 'event-action-store#1', operation: { kind: 'store:action', action: 'run', sequence: 1 } })
             if (!beforePayload || typeof beforePayload !== 'object' || !('invocationKey' in beforePayload)) {
                 throw new Error('Missing action invocation key')
             }
@@ -1613,9 +1613,9 @@ describe('PluginOrchestrator', () => {
             after.mock.calls[0]![0]('result')
             onError.mock.calls[0]![0](failure)
             expect(events).toEqual([
-                { action: 'run', args: [], invocationKey, actionId: 'event-action-store#1', groupId: 'event-action-store/onAction:run#1' },
-                { action: 'run', result: 'result', invocationKey, actionId: 'event-action-store#1', groupId: 'event-action-store/onAction:run#1/after' },
-                { action: 'run', error: failure, invocationKey, actionId: 'event-action-store#1', groupId: 'event-action-store/onAction:run#1/onError' }
+                { action: 'run', args: [], invocationKey, actionId: 'event-action-store#1', operation: { kind: 'store:action', action: 'run', sequence: 1 } },
+                { action: 'run', result: 'result', invocationKey, actionId: 'event-action-store#1', operation: { kind: 'store:action:after', action: 'run', sequence: 1 } },
+                { action: 'run', error: failure, invocationKey, actionId: 'event-action-store#1', operation: { kind: 'store:action:onError', action: 'run', sequence: 1 } }
             ])
             expect(afterCallback).toHaveBeenCalledTimes(withActionSubscriber ? 1 : 0)
             expect(errorCallback).toHaveBeenCalledTimes(withActionSubscriber ? 1 : 0)
@@ -1661,14 +1661,14 @@ describe('PluginOrchestrator', () => {
                 args: [],
                 invocationKey: expect.any(Symbol),
                 actionId: 'event-registration-error#1',
-                groupId: 'event-registration-error/onAction:run#1'
+                operation: { kind: 'store:action', action: 'run', sequence: 1 }
             })
             expect(onErrorEvent).toHaveBeenCalledWith({
                 action: 'run',
                 error: failure,
                 invocationKey: before.mock.calls[0]![0].invocationKey,
                 actionId: 'event-registration-error#1',
-                groupId: 'event-registration-error/onAction:run#1'
+                operation: { kind: 'store:action', action: 'run', sequence: 1 }
             })
         })
 
@@ -1681,7 +1681,7 @@ describe('PluginOrchestrator', () => {
                 $reset: vi.fn(),
                 $onAction: vi.fn((cb: (params: any) => void) => { onActionCallback = cb })
             } as unknown as Store
-            const traceError = vi.spyOn(pluginSub as any, 'traceError').mockImplementation(() => { })
+            const traceError = vi.spyOn(pluginSub as any, 'reportError').mockImplementation(() => { })
             const subscriber: StoreSubscriberInterface = {
                 name: 'async-action',
                 invoke: vi.fn().mockReturnValue(true),
@@ -1704,7 +1704,7 @@ describe('PluginOrchestrator', () => {
 
             await new Promise(resolve => setTimeout(resolve, 0))
             expect(traceError).toHaveBeenCalledWith(
-                'store:onAction:callback:error', expect.any(Error), 'async-action-store', expect.any(Function)
+                mockStore, 'debug:pluginorchestrator:store:onaction:callback:error', expect.any(Error), expect.any(Function)
             )
         })
 

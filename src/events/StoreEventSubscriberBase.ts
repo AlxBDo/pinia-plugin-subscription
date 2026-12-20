@@ -1,16 +1,16 @@
-import EventSubscription from '../events/EventsSubscription'
+import EventSubscription from './EventsSubscription'
 import { STORE } from '../dictionaries/plugin-subscription-event'
-import TraceableEventsSubscriber from './TraceableEventsSubscriber'
+import EventSubscriberBase from './EventSubscriberBase'
 import { getStoreInstanceId } from '../utils/store'
 
 import type { Store } from "pinia"
-import type { StoreEventConstructorOptions } from '../types/events'
+import type { StoreEvent, StoreEventConstructorOptions } from '../types/events'
 
 
 const storesOnDisposeCallbacks: WeakMap<Store, ((store: Store) => void)[]> = new WeakMap()
 
 
-export default abstract class TraceableStoreEventsSubscriber extends TraceableEventsSubscriber {
+export default abstract class StoreEventSubscriberBase extends EventSubscriberBase {
     protected abstract _store: Store
     private _registeredEvents = new Set<string>()
 
@@ -23,7 +23,7 @@ export default abstract class TraceableStoreEventsSubscriber extends TraceableEv
 
     protected override addEventSubscription(
         eventName: string,
-        consumer: (...args: any[]) => void | Promise<void>,
+        consumer: (event: StoreEvent) => void | Promise<void>,
         options?: StoreEventConstructorOptions,
     ): void {
         this.registerStoreEvent(eventName)
@@ -78,7 +78,7 @@ export default abstract class TraceableStoreEventsSubscriber extends TraceableEv
                     try {
                         callback?.(this._store)
                     } catch (error) {
-                        this.traceError("store:dispose:callback:error", error, this._store.$id)
+                        this.reportError(this._store, `debug:${this.name.toLowerCase()}:store:dispose:callback:error`, error)
                     }
                 })
             },

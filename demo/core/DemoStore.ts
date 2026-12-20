@@ -27,7 +27,7 @@ export default class DemoStore extends EnhancedStore {
         // Augment the store here if needed
         this.store.pluginIsActiveToggle = () => {
             this.state.pluginIsActive = !this.state.pluginIsActive
-            this.trace(`pluginIsActiveToggle`, this.store.$id, {
+            this.emit(this._store, 'debug:demostore:pluginisactivetoggle', {
                 pluginIsActive: this.state.pluginIsActive
             })
         }
@@ -44,7 +44,7 @@ export default class DemoStore extends EnhancedStore {
         }
         // Using the trace method to log DemoStore methods execution
         // Store state, store and options are available using this.state, this.store and this.options
-        this.trace('initialize', this.store.$id)
+        this.emit(this._store, 'debug:demostore:initialize')
 
         this.augmentState()
         this.augmentStore()
@@ -60,25 +60,26 @@ export default class DemoStore extends EnhancedStore {
         this._storesAugmented.add(this.store as PiniaStore)
 
         this.addEventSubscription(STORE_EVENTS.ACTION_BEFORE, event => {
-            console.log('--- TEST EVENTS ---', event, event?.payload?.())
+            const payload = typeof event.payload === 'function' ? event.payload() : event.payload
+            console.log('--- TEST EVENTS ---', event, payload)
         })
     }
 
     private onActionCallback({ after, name, onError }: StoreOnActionCallbackParameters) {
         // Handle the mutation here
-        this.trace(`onAction:${name}`, this.store.$id)
+        this.emit(this._store, `debug:demostore:onaction:${name.toLowerCase()}`)
 
         after((result) => {
-            this.trace(`onAction:after:${name}`, this.store.$id, () => ({ actionResult: result }))
+            this.emit(this._store, `debug:demostore:onaction:after:${name.toLowerCase()}`, () => ({ actionResult: result }))
         })
 
         onError((error) => {
-            this.trace(`onAction:error:${name}`, this.store.$id, () => ({ actionError: error }))
+            this.emit(this._store, `debug:demostore:onaction:error:${name.toLowerCase()}`, () => ({ actionError: error }))
         })
     }
 
     private onMutationCallback(_mutation: SubscriptionCallbackMutation<StateTree>) {
         // Handle the mutation here
-        this.trace(`onMutation`, this.store.$id)
+        this.emit(this._store, 'debug:demostore:onmutation')
     }
 }

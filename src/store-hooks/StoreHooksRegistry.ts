@@ -42,12 +42,12 @@ export default class StoreHooksRegistry {
 
     addOnActionSubscription(store: Store, callback: StoreOnActionSubscriptionCallback, subscriberName: string): void {
         this.getOnActionSubscriptions(store)?.add(callback)
-            ; (this._storesRegistry.get(store)?.get('onActionTraces') as string[])?.push(subscriberName)
+            ; (this._storesRegistry.get(store)?.get('onActionSubscribers') as string[])?.push(subscriberName)
     }
 
     addMutationSubscription(store: Store, callback: StoreMutationSubscriptionCallback, subscriberName: string): void {
         this.getMutationSubscriptions(store)?.add(callback)
-            ; (this._storesRegistry.get(store)?.get('mutationTraces') as string[])?.push(subscriberName)
+            ; (this._storesRegistry.get(store)?.get('mutationSubscribers') as string[])?.push(subscriberName)
     }
 
     clearOnActionCallbacks(storageKey: string, store: Store): void {
@@ -97,12 +97,8 @@ export default class StoreHooksRegistry {
             storeRegistry.set('errorCallbacks', errorCallbacksMap)
             const mutationSubscriptionsSet: Set<StoreMutationSubscriptionCallback> = new Set()
             storeRegistry.set('mutationSubscriptions', mutationSubscriptionsSet)
-            const mutationTracesArray: string[] = []
-            storeRegistry.set('mutationTraces', mutationTracesArray)
             storeRegistry.set('onActionStore', false)
             storeRegistry.set('onActionSubscriptions', new Set<StoreOnActionSubscriptionCallback>())
-            const onActionTraces: string[] = []
-            storeRegistry.set('onActionTraces', onActionTraces)
 
             this._storesRegistry.set(store, storeRegistry)
         }
@@ -120,10 +116,10 @@ export default class StoreHooksRegistry {
         this._storesRegistry.get(store)?.set('onActionStore', true)
     }
 
-    /** Registers the names of the subscribers that subscribed to the store hooks, for tracing. */
-    setTraces(store: Store, traces: { onAction: string[], onMutation: string[] }): void {
-        this._storesRegistry.get(store)?.set('onActionTraces', traces.onAction)
-        this._storesRegistry.get(store)?.set('mutationTraces', traces.onMutation)
+    /** Tracks the names of subscribers registered for each store hook. */
+    setHookSubscribers(store: Store, subscribers: { onAction: string[], onMutation: string[] }): void {
+        this._storesRegistry.get(store)?.set('onActionSubscribers', subscribers.onAction)
+        this._storesRegistry.get(store)?.set('mutationSubscribers', subscribers.onMutation)
     }
 
     setMutationUnsubscribe(store: Store, unsubscribe: () => void): void {

@@ -7,12 +7,12 @@ export interface PluginOrchestratorOptions {
     /** Shared event registry; create one per application or SSR request. */
     eventsRegistry?: EventRegistry
     /**
-     * Maximum time (ms) a `hydration: 'defer'` subscriber keeps its trace group open while its
-     * asynchronous hydration hooks are pending. Once elapsed, the group is closed and a
-     * `subscriber:deferred:timeout` error is traced. Defaults to 2500.
+     * Maximum time (ms) a deferred subscriber operation stays open while its
+     * asynchronous hydration hooks are pending. Once elapsed, the operation ends and a
+     * `subscriber:deferred:timeout` error is reported. Defaults to 2500.
      * @type {number | undefined}
      */
-    deferredTraceGroupTimeout?: number
+    deferredOperationTimeout?: number
 
     /**
      * Runtime environment for the plugin subscriber.

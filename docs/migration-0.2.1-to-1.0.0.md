@@ -181,6 +181,10 @@ global configuration, callback behavior and error handling.
 
 ## Debugging and tracing
 
+This section describes the 1.0.0 API. For the current event-based API,
+including removal of `tracerHandler`, `trace()` and `traceError()`, follow the
+[devtools migration guide](../packages/devtools/docs/tracing.md#migrating-from-tracerhandler).
+
 0.2.1 selected debug output with plugin names. In 1.0.0 the core emits
 structured trace events only when a `tracerHandler` is configured; it does not
 provide the old debug console. Install the optional consumer:

@@ -1,7 +1,7 @@
 import { isRef, ref, toRef } from "vue"
-import TraceableStoreEventsSubscriber from "../tracing/TraceableStoreEventsSubscriber"
+import StoreEventSubscriberBase from "../events/StoreEventSubscriberBase"
 import { getDefineAStoreSetupContext, setEnhancedStore } from "../enhanced-store/setup-context"
-import { getStoreInstanceId, hasDeniedFirstChar } from "../utils/store"
+import { hasDeniedFirstChar } from "../utils/store"
 import { isEmpty } from "../utils/validation"
 
 import type { Store as PiniaStore, StateTree } from "pinia"
@@ -20,12 +20,12 @@ import type { StoreOptions, StatePropertyValue } from "../types/store"
 
 /**
  * Base class for a Pinia store with enhanced capabilities.
- * Provides structured tracing, plugin subscriptions, and state management utilities.
+ * Provides event publishing, plugin subscriptions, and state management utilities.
  * @remarks
  * This class is intended to be extended by specific store implementations
- * that require enhanced capabilities such as structured tracing and plugin subscriptions.
+ * that require enhanced capabilities such as event publishing and plugin subscriptions.
  */
-export default class EnhancedStore extends TraceableStoreEventsSubscriber {
+export default class EnhancedStore extends StoreEventSubscriberBase {
     protected _name: string = 'Store'
     private _onAction?: StoreOnActionSubscriptionCallback
     private _options: StoreOptions
@@ -35,14 +35,6 @@ export default class EnhancedStore extends TraceableStoreEventsSubscriber {
 
     protected static _requiredKeys?: string[]
     protected static _requiredKeysValidation: 'every' | 'some' | false = 'every'
-
-    protected override get defaultEventScope(): string {
-        return this._store.$id
-    }
-
-    protected override get defaultEventInstanceId(): string {
-        return getStoreInstanceId(this._store)
-    }
 
     get onAction(): StoreOnActionSubscription | undefined {
         if (!this._onAction) {
@@ -93,18 +85,18 @@ export default class EnhancedStore extends TraceableStoreEventsSubscriber {
      * @see PluginOrchestratorOptions
      */
     constructor(store: PiniaStore, options: EnhancedStoreOptions) {
-        super({ prefixLabelWithName: true })
+        super()
         this._options = options.storeOptions as StoreOptions
         this._store = store
         this.initializeEventsRegistry(options)
-        this.trace('instance:created', this.store.$id)
+        this.emit(this._store, 'debug:store:instance:created')
 
         if (this._options?.enhancedStore) {
             const ctx = getDefineAStoreSetupContext(this.store)
 
             if (ctx) {
                 setEnhancedStore(ctx, this.store)
-                this.trace('setup:enhancedStore:success', this.store.$id)
+                this.emit(this._store, 'debug:store:setup:enhancedstore:success')
             }
         }
     }
@@ -165,7 +157,7 @@ export default class EnhancedStore extends TraceableStoreEventsSubscriber {
                     instance.init()
                     instance.onStoreDispose()
                 } catch (error) {
-                    instance.traceError('plugin:initialization:failed', error, instance.store.$id)
+                    instance.reportError(instance._store, 'debug:store:plugin:initialization:failed', error)
                 }
                 return instance
             }

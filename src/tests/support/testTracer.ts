@@ -12,18 +12,32 @@ interface TestTracerHandler {
 export function eventsForTracer(handler: TestTracerHandler) {
     const registry = createEventsRegistry()
     const consume = (event: Event) => {
-        const payload = typeof event.payload === 'function' ? event.payload() : event.payload
+        const payload = (typeof event.payload === 'function' ? event.payload() : event.payload) ?? {}
         if (!payload || Array.isArray(payload)) { return }
-        const group = { ...payload, groupId: typeof payload.groupId === 'string' ? payload.groupId : undefined, scope: event.scope }
-        if (event.name === 'debug:group:start' || event.name === 'plugin:execution:start') {
+        const operation = payload.operation
+        const groupId = operation && typeof operation === 'object'
+            ? JSON.stringify(operation)
+            : typeof payload.groupId === 'string' ? payload.groupId : undefined
+        const group = { ...payload, groupId, scope: event.scope }
+        if (event.name === 'debug:group:start' || event.name === 'debug:operation:start' || event.name === 'plugin:execution:start') {
             handler.startGroup(group)
             return
         }
-        if (event.name === 'debug:group:end' || event.name === 'plugin:execution:end') {
+        if (event.name === 'debug:group:end' || event.name === 'debug:operation:end' || event.name === 'plugin:execution:end') {
             handler.closeGroup(group)
             return
         }
         const tracer = handler.createTracer(event.source === 'PluginOrchestrator' ? 'pinia-plugin-subscription' : (event.source ?? 'Store'))
+        if (event.payloadFormat === 'data' || event.payloadFormat === 'error') {
+            const namespace = event.name.slice('debug:'.length)
+            const data = event.payload === undefined ? undefined : payload
+            if (event.payloadFormat === 'error') {
+                tracer.error(namespace, namespace, event.error, data, event.scope)
+            } else {
+                tracer.debug(namespace, namespace, data, event.scope)
+            }
+            return
+        }
         const label = String(payload.label)
         const namespace = String(payload.namespace)
         const data = payload.data && typeof payload.data === 'object' && !Array.isArray(payload.data)

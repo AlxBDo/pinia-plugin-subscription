@@ -5,5 +5,6 @@ export { default as Tracer } from './system/Tracer'
 export { defaultRedactedKeys } from './utils/redact'
 export { stringifyForHtml as stringifyTraceSnapshot } from './utils/toSerializable'
 export { getTraceGroupName } from './utils/traceGroups'
+export { traceGroups } from './utils/trace-group-ids'
 
 export type * from './types'

@@ -36,12 +36,6 @@ export default class Messenger {
         subscribers.add(subscriber)
     }
 
-    hasUnscopedSubscribers(channel: string): boolean {
-        return !!this._subscribers.get(channel)?.get(undefined)?.size
-            || (channel.startsWith('debug:') && !!this._subscribers.get('debug:*')?.get(undefined)?.size)
-            || !!this._subscribers.get(undefined)?.get(undefined)?.size
-    }
-
     hasSubscribers(channel: string, scope?: string): boolean {
         return channelsFor(channel).some(key => {
             const scopes = this._subscribers.get(key)

@@ -6,12 +6,45 @@ import PluginOrchestrator from '../orchestration/PluginOrchestrator'
 import EnhancedStore from '../enhanced-store/EnhancedStore'
 import { PLUGIN, STORE } from '../dictionaries/plugin-subscription-event'
 import { createEventsRegistry } from '../factories/events-registry'
+import { getStoreInstanceId } from '../utils/store'
 
 import type { PiniaPluginContext, Store as PiniaStore } from 'pinia'
 import type { PluginOptions } from '../types/plugin'
 import type { EnhancedStoreOptions } from '../types/enhanced-store'
+import type { StoreEvent } from '../types/events'
+
+function resolvePayload(event: StoreEvent) {
+    return typeof event.payload === 'function' ? event.payload() : event.payload
+}
 
 describe('Store event subscriptions', () => {
+    it('hooks actions for directly registered instance-scoped observers', () => {
+        const registry = createEventsRegistry()
+        const firstPinia = createPinia()
+        const secondPinia = createPinia()
+        const useStore = defineStore('scoped', { actions: { run() {} } })
+        const first = useStore(firstPinia)
+        const second = useStore(secondPinia)
+        const handler = vi.fn()
+        const observer = registry.createSubscriber('direct')
+        observer.addSubscription(STORE.ACTION_BEFORE, handler, { instanceId: getStoreInstanceId(first) })
+        const plugin = new PluginOrchestrator([{ name: 'plugin', invoke: () => true }], { eventsRegistry: registry })
+        const app = createApp({})
+        plugin.plugin({ app, pinia: firstPinia, store: first, options: { actions: {} } })
+        plugin.plugin({ app, pinia: secondPinia, store: second, options: { actions: {} } })
+
+        second.run()
+        expect(handler).not.toHaveBeenCalled()
+        first.run()
+        expect(handler).toHaveBeenCalledOnce()
+        expect(handler.mock.calls[0]![0]).toMatchObject({
+            scope: 'scoped', instanceId: getStoreInstanceId(first)
+        })
+        observer.unsubscribe()
+        first.$dispose()
+        second.$dispose()
+    })
+
     it('delivers the first event to a registry observer registered before plugin execution', () => {
         const registry = createEventsRegistry()
         const events: string[] = []
@@ -149,16 +182,16 @@ describe('Store event subscriptions', () => {
 
             protected override init(): void {
                 this.addEventSubscription(STORE.ACTION_BEFORE, event => {
-                    before(event.payload?.())
+                    before(resolvePayload(event))
                 })
                 this.addEventSubscription(STORE.ACTION_BEFORE, event => {
-                    secondBefore(event.payload?.())
+                    secondBefore(resolvePayload(event))
                 })
                 this.addEventSubscription(STORE.ACTION_AFTER, event => {
-                    after(event.payload?.())
+                    after(resolvePayload(event))
                 })
                 this.addEventSubscription(STORE.ACTION_ON_ERROR, event => {
-                    onError(event.payload?.())
+                    onError(resolvePayload(event))
                 })
             }
         }
@@ -184,18 +217,18 @@ describe('Store event subscriptions', () => {
         expect(typeof failureKey).toBe('symbol')
         expect(successKey).not.toBe(failureKey)
         expect(before.mock.calls.map(([payload]) => payload)).toEqual([
-            { action: 'succeed', args: ['success'], invocationKey: successKey, actionId: 'store-event-integration#1', groupId: 'store-event-integration/onAction:succeed#1' },
-            { action: 'fail', args: ['failure'], invocationKey: failureKey, actionId: 'store-event-integration#2', groupId: 'store-event-integration/onAction:fail#2' }
+            { action: 'succeed', args: ['success'], invocationKey: successKey, actionId: 'store-event-integration#1', operation: { kind: 'store:action', action: 'succeed', sequence: 1 } },
+            { action: 'fail', args: ['failure'], invocationKey: failureKey, actionId: 'store-event-integration#2', operation: { kind: 'store:action', action: 'fail', sequence: 2 } }
         ])
         expect(secondBefore.mock.calls).toEqual(before.mock.calls)
         expect(after).toHaveBeenCalledWith({ action: 'succeed', result: 42, invocationKey: successKey,
-            actionId: 'store-event-integration#1', groupId: 'store-event-integration/onAction:succeed#1/after' })
+            actionId: 'store-event-integration#1', operation: { kind: 'store:action:after', action: 'succeed', sequence: 1 } })
         expect(onError).toHaveBeenCalledWith({
             action: 'fail',
             error: expect.objectContaining({ message: 'action failed' }),
             invocationKey: failureKey,
             actionId: 'store-event-integration#2',
-            groupId: 'store-event-integration/onAction:fail#2/onError'
+            operation: { kind: 'store:action:onError', action: 'fail', sequence: 2 }
         })
 
         store.$dispose()

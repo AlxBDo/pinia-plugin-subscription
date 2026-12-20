@@ -7,9 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Consume generic `debug:` events emitted using the core event publisher.
+
 ### Changed
 - Consume diagnostics from the shared core events registry. Pass `registry.eventsRegistry` to `createPlugin`; see the migration guide in the tracing documentation.
 - Filters receive `groupId` and `actionId` after diagnostic payload resolution.
+- Derive group identifiers from generic operation events; `traceGroups` is now exported by devtools.
+- Derive generic event labels and namespaces from event names and convert error events to error traces.
 
 ## [1.0.0-beta.2]
 

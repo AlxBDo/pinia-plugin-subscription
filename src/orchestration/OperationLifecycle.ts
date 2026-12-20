@@ -1,35 +1,36 @@
 import type { PluginOrchestratorOptions } from "../types/plugin-orchestrator"
-import type { TraceReporter } from "../types/core"
-import type { DebugPayload } from "../types/events"
+import type { EventReporter } from "../types/orchestration-events"
+import type { EventDetails } from "../types/events"
+import type { Operation } from "../types/operation"
 import type { Store } from "pinia"
 
-export const defaultDeferredTraceGroupTimeout = 2500
+const defaultDeferredOperationTimeout = 2500
 
-/** Opens/closes trace groups and runs callbacks while tracing their failures. */
-export default class TraceGroupHelper {
+/** Reports operation boundaries and safely runs asynchronous callbacks. */
+export default class OperationLifecycle {
     private _options: PluginOrchestratorOptions | undefined
-    private _reporter: TraceReporter
+    private _reporter: EventReporter
     private _seq = 0
 
-    constructor(options: PluginOrchestratorOptions | undefined, reporter: TraceReporter) {
+    constructor(options: PluginOrchestratorOptions | undefined, reporter: EventReporter) {
         this._options = options
         this._reporter = reporter
     }
 
-    /** Returns a sequence number, unique per plugin instance, used to build group ids. */
+    /** Returns a sequence number unique per plugin instance. */
     nextSeq(): number {
         return ++this._seq
     }
 
-    start(payload: DebugPayload, store: Store, label?: string): void {
-        this._reporter.group('start', store, payload, label)
+    start(operation: Operation, store: Store, payload?: EventDetails): void {
+        this._reporter.operation('start', store, operation, payload)
     }
 
-    end(payload: DebugPayload, store: Store): void {
-        this._reporter.group('end', store, payload)
+    end(operation: Operation, store: Store): void {
+        this._reporter.operation('end', store, operation)
     }
 
-    /** Closes a trace group once all async callbacks are settled (immediately if none is pending). */
+    /** Ends an operation once all async callbacks are settled. */
     endAfter(pending: (Promise<void> | undefined)[], end: () => void): void {
         const promises = pending.filter((p): p is Promise<void> => !!p)
         if (promises.length) {
@@ -40,13 +41,12 @@ export default class TraceGroupHelper {
     }
 
     /**
-     * Closes a trace group once `pending` settles, or after the configured timeout so a promise
-     * that never settles cannot keep buffering the traces of the store scope.
+     * Ends an operation once `pending` settles, or after the configured timeout.
      */
     closeWhenSettled(
         pending: Promise<unknown>,
         closeGroup: () => void,
-        storeId: string,
+        store: Store,
         subscriberName: string
     ): void {
         let closed = false
@@ -58,15 +58,15 @@ export default class TraceGroupHelper {
             globalThis.clearTimeout(timer)
             closeGroup()
         }
-        const timeout = this._options?.deferredTraceGroupTimeout ?? defaultDeferredTraceGroupTimeout
+        const timeout = this._options?.deferredOperationTimeout ?? defaultDeferredOperationTimeout
         const timer = globalThis.setTimeout(() => {
             if (closed) {
                 return
             }
-            this._reporter.traceError(
+            this._reporter.reportError(
+                store,
                 'subscriber:deferred:timeout',
-                new Error(`Subscriber "${subscriberName}" hydration still pending after ${timeout}ms`),
-                storeId
+                new Error(`Subscriber "${subscriberName}" hydration still pending after ${timeout}ms`)
             )
             closeOnce()
         }, timeout)
@@ -75,13 +75,13 @@ export default class TraceGroupHelper {
     }
 
     /**
-     * Runs a callback, tracing sync errors and async rejections.
+     * Runs a callback, reporting sync errors and async rejections.
      * @returns a never-rejecting promise when the callback is asynchronous, undefined otherwise.
      */
     runSafely(
         callback: () => unknown,
         errorLabel: string,
-        storeId: string,
+        store: Store,
         extra?: () => Record<string, unknown>
     ): Promise<void> | undefined {
         try {
@@ -89,11 +89,11 @@ export default class TraceGroupHelper {
             if (result && typeof (result as Promise<unknown>).then === 'function') {
                 return Promise.resolve(result).then(
                     () => undefined,
-                    error => this._reporter.traceError(errorLabel, error, storeId, extra)
+                    error => this._reporter.reportError(store, errorLabel, error, extra)
                 )
             }
         } catch (error) {
-            this._reporter.traceError(errorLabel, error, storeId, extra)
+            this._reporter.reportError(store, errorLabel, error, extra)
         }
     }
 }

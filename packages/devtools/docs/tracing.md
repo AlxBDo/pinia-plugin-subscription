@@ -117,10 +117,11 @@ Use `addListener()` when you need other metadata criteria or custom filter logic
 
 | Field | Description |
 | --- | --- |
-| `namespace` | Structured identifier, derived from the label by default |
-| `label` | Human-readable event label |
+| `namespace` | Structured identifier, derived from the event name for generic events |
+| `label` | Event label, derived from the event name for generic events |
 | `source` | Origin of the event, usually `pinia-plugin-subscription` |
-| `scope` | Instance identifier, usually `store.$id` |
+| `scope` | Store scope, usually `store.$id` |
+| `groupId` | Group identifier derived from operation metadata, when available |
 | `payload` | Event data, resolved only when consumed |
 | `level` | `debug` or `error` |
 | `actionId` | Shared by every event of one store action (`<storeId>#<n>`), when emitted by an action |
@@ -129,11 +130,12 @@ Use `addListener()` when you need other metadata criteria or custom filter logic
 | `timestamp` | `Date.now()` at emission |
 | `error` | Present on `error` events |
 
-By default, `EnhancedStore` prefixes its `_name` to labels and derived namespaces. Library events use `PluginOrchestrator` as their prefix (for example, `pluginorchestrator:store:mutation` and `pluginorchestrator:subscription:delivery`). Set `this.traceOptions.prefixLabelWithName = false` in an `EnhancedStore` subclass to omit its prefix, or provide an explicit namespace to `trace()` / `traceError()`.
+For generic `debug:` events, both label and namespace are the event name without
+the `debug:` prefix. Lifecycle traces may use labels supplied by devtools.
 
 ## Trace groups glossary
 
-Events emitted for a store are grouped by lifecycle. A `groupId` is a `/` separated path whose prefixes are the parent groups, so `after` and `onError` are sub-groups of their `$onAction` call. The `traceGroups` helper, exported from `pinia-plugin-subscription/helpers`, builds these identifiers (`n` is the call counter):
+Events emitted for a store are grouped by lifecycle. A `groupId` is a `/` separated path whose prefixes are the parent groups, so `after` and `onError` are sub-groups of their `$onAction` call. The `traceGroups` helper, exported from `pinia-plugin-subscription-devtools`, builds these identifiers (`n` is the call counter):
 
 | Builder | `groupId` | Lifecycle |
 | --- | --- | --- |
@@ -156,7 +158,7 @@ registry.addListener({
 
 `getTraceGroupName(groupId)` returns the readable name of a group (its last segment, without the counter). The plugin's action trace labels include the invoked action name (`store:onAction:<name>`).
 
-Subscribers declared with `hydration: 'defer'` run after `plugin()` has closed its `PluginOrchestrator:context` group. Each deferred run opens its own sub-group of the plugin group (label `subscriber:deferred`, `groupId` `<id>/plugin/deferred:<subscriber>#<n>`); traces emitted by the subscriber during that run, such as those of an `EnhancedStore` subclass, carry its `groupId`. The group stays open until asynchronous `hydrate()` / `afterHydration()` promises settle (fulfilled or rejected). A promise that never settles would keep the group open: after `deferredTraceGroupTimeout` milliseconds (plugin option, default `2500`) the group is closed anyway and a `subscriber:deferred:timeout` error is traced inside it.
+Subscribers declared with `hydration: 'defer'` run after `plugin()` has closed its plugin operation. Each deferred run opens its own sub-group of the plugin group (label `subscriber:deferred`, `groupId` `<id>/plugin/deferred:<subscriber>#<n>`); traces emitted by the subscriber during that run, such as those of an `EnhancedStore` subclass, carry its `groupId`. The group stays open until asynchronous `hydrate()` / `afterHydration()` promises settle (fulfilled or rejected). A promise that never settles would keep the group open: after `deferredOperationTimeout` milliseconds (plugin option, default `2500`) the operation ends and a `subscriber:deferred:timeout` error is reported.
 
 ## Journal
 
@@ -236,17 +238,35 @@ if (import.meta.env.DEV) {
 
 ## Emitting your own events
 
+Plain subscribers can publish generic debug events without importing devtools:
+
+```ts
+import { createEventPublisher } from 'pinia-plugin-subscription/helpers'
+
+const publisher = createEventPublisher(eventsRegistry, { source: 'my-plugin', store })
+publisher.emit('debug:my-plugin:ready', () => ({ ready: true }))
+```
+
+Devtools derive the trace label and namespace from the event name. The publisher
+uses the store instance for routing and leaves the payload unresolved unless
+an observer consumes it. Array payloads are exposed as `{ value: array }` in
+traces. `groupId` and `actionId` in payloads are lifted into trace metadata.
+Use a separate registry per application or SSR request.
+
 ```ts
 import { EnhancedStore } from 'pinia-plugin-subscription/helpers'
 
 class CartStore extends EnhancedStore {
   hydrate() {
-    this.trace('cart:hydrate', this.store.$id, () => ({ items: this.state.items }))
+    this.emit(this._store, 'debug:cart:hydrate', () => ({ items: this.state.items }))
   }
 }
 ```
 
-`trace(label, scope?, payload?, namespace?)` and `traceError(label, error, scope?, payload?, namespace?)` are protected helpers shared by `EnhancedStore`, `StoreSubscriber` and `PluginOrchestrator`. An `EnhancedStore` defaults the event scope to the store ID. Its `_name` is included in the label by default; unless an explicit namespace is provided, the normalized label is used as the namespace.
+`emit(store, name, payload?)` and `reportError(store, name, error, payload?)`
+are protected helpers shared by class-based subscribers and enhanced stores.
+The store supplies both scope and instance identity. `reportError` logs to
+the console if no observer accepts the event.
 
 Always prefer the **function form** for `payload`: it is only invoked when diagnostics are observed, before trace filters run.
 
@@ -276,22 +296,17 @@ An error is delivered to every matching listener. If no listener matches — inc
 Replace `createPlugin(subscribers, { tracerHandler: registry.tracerHandler })`
 with `createPlugin(subscribers, { eventsRegistry: registry.eventsRegistry })`.
 The core no longer exports `Tracer` or `TracerHandler`, and subscriber `invoke`
-options no longer contain `createTracer`. Class-based plugins can keep using
-the protected `trace` and `traceError` helpers; plain subscribers can emit
-`debug:` events through the supplied `eventsRegistry`:
+options no longer contain `createTracer`. Replace the protected `trace` and
+`traceError` helpers with `emit` and `reportError`; pass a complete
+`debug:` event name instead of a label and optional namespace. The old
+`traceOptions.prefixLabelWithName` setting no longer applies. Plain subscribers
+can use the core event publisher with the supplied `eventsRegistry`:
 
 ```ts
-eventsRegistry.emitter.emitEvent({
-  name: 'debug:my-plugin:ready',
-  scope: store.$id,
-  source: 'my-plugin',
-  payload: () => ({
-    label: 'Ready',
-    namespace: 'my-plugin:ready',
-    groupId: 'cart/plugin',
-    data: { ready: true }
-  })
-})
+import { createEventPublisher } from 'pinia-plugin-subscription/helpers'
+
+const publisher = createEventPublisher(eventsRegistry, { source: 'my-plugin', store })
+publisher.emit('debug:my-plugin:ready', () => ({ ready: true }))
 ```
 
 Custom tracers remain available from the devtools registry and publish through
@@ -300,6 +315,10 @@ that same event bus.
 Create a separate registry per application or SSR request. When disposing a
 registry explicitly, call `registry.disconnect()` to unsubscribe its observer.
 Payload factories are now resolved before filtering by `groupId` or `actionId`.
+Import `traceGroups` from devtools rather than core. Core action-event payloads
+now provide `operation` instead of `groupId`; devtools derive the group ID.
+Rename the plugin option `deferredTraceGroupTimeout` to
+`deferredOperationTimeout`.
 
 ## Migrating from `debugLog()` / `logError()`
 
@@ -311,8 +330,8 @@ this.debugLog(`$subscribe ${store.$id}`, { mutation, store })
 this.logError('subscriptionDelivery()', error, store, options)
 
 // after
-this.trace('store:mutation', store.$id, () => ({ mutation, store }))
-this.traceError('subscription:delivery', error, store.$id, () => ({ store, options }))
+this.emit(store, 'debug:store:mutation', () => ({ mutation, store }))
+this.reportError(store, 'debug:subscription:delivery', error, () => ({ store, options }))
 ```
 
-The `namespace` replaces the formatted message, and the payload becomes a factory so it is only built when a listener consumes the event.
+The event name replaces the formatted message, and the payload becomes a factory so it is only built when a listener consumes the event.

@@ -9,7 +9,7 @@ import type {
     VisitorState
 } from '../types/plugin'
 
-// Traces come from the tracer PluginSubscription hands over to the subscriber (this.trace / this.traceError).
+// Diagnostics are published to the shared event registry.
 export default class VisitorEnvironmentStore extends EnhancedStore {
     protected _name: string = 'VisitorEnvironmentStore'
 
@@ -23,41 +23,37 @@ export default class VisitorEnvironmentStore extends EnhancedStore {
     }
 
     async hydrateFromServer(loadData: () => Promise<VisitorServerData>): Promise<void> {
-        const scope = this.store.$id
-
-        this.trace('server:hydrate:start', scope)
+        this.emit(this._store, 'debug:visitorenvironmentstore:server:hydrate:start')
         try {
             const data = await loadData()
 
             this.patchVisitor('server', 'Subscriber loaded the request data, before rendering', (state) => {
                 state.server = data
             })
-            this.trace('server:hydrate:done', scope, () => ({ ...data }))
+            this.emit(this._store, 'debug:visitorenvironmentstore:server:hydrate:done', () => ({ ...data }))
         } catch (error) {
-            this.traceError('server:hydrate', error, scope)
+            this.reportError(this._store, 'debug:visitorenvironmentstore:server:hydrate', error)
             throw error
         }
     }
 
     hydrateFromBrowser(readBrowserData: () => VisitorBrowserData): void {
-        const scope = this.store.$id
-
-        this.trace('browser:hydrate:start', scope)
+        this.emit(this._store, 'debug:visitorenvironmentstore:browser:hydrate:start')
         try {
             const data = readBrowserData()
 
             this.patchVisitor('client', 'Subscriber read the browser APIs, after hydration', (state) => {
                 state.browser = data
             })
-            this.trace('browser:hydrate:done', scope, () => ({ ...data }))
+            this.emit(this._store, 'debug:visitorenvironmentstore:browser:hydrate:done', () => ({ ...data }))
         } catch (error) {
-            this.traceError('browser:hydrate', error, scope)
+            this.reportError(this._store, 'debug:visitorenvironmentstore:browser:hydrate', error)
             throw error
         }
     }
 
     private onMutationCallback(_mutation: SubscriptionCallbackMutation<StateTree>) {
-        this.trace('onMutation', this.store.$id)
+        this.emit(this._store, 'debug:visitorenvironmentstore:onmutation')
     }
 
     private patchVisitor(
