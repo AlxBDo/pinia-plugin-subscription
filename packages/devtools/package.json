@@ -48,7 +48,7 @@
     "build": "vite build && tsc --emitDeclarationOnly --outDir dist && node ../../scripts/check-dist-leaks.mjs packages/devtools"
   },
   "peerDependencies": {
-    "pinia-plugin-subscription": "^1.0.2",
+    "pinia-plugin-subscription": "^1.0.2-beta.0",
     "vue": "^3.0.0"
   },
   "devDependencies": {
