@@ -1,13 +1,19 @@
-import { createPluginSubscriber } from 'pinia-plugin-subscription/helpers'
-import type { EventRegistry, PluginStoreOptions, StoreOnActionCallbackParameters } from 'pinia-plugin-subscription/types'
+import { createPluginSubscriber, getStoreInstanceId } from 'pinia-plugin-subscription/helpers'
+import type { Store } from 'pinia'
+import type {
+    EventRegistry,
+    PluginStoreOptions,
+    StoreOnActionCallbackParameters
+} from 'pinia-plugin-subscription/types'
 
 
 const pluginName = 'demo-plugin-object'
 
 export function createDemoPluginObject() {
     const registries = new WeakMap<object, EventRegistry>()
-    const emit = (store: { $id: string }, label: string, namespace: string) => {
+    const emit = (store: Store, label: string, namespace: string) => {
         registries.get(store)?.emitter.emitEvent({
+            instanceId: getStoreInstanceId(store),
             name: `debug:${namespace}`,
             source: pluginName,
             scope: store.$id,
@@ -31,13 +37,13 @@ export function createDemoPluginObject() {
                 const callback = ({ after, name }: StoreOnActionCallbackParameters) => {
                     emit(
                         store,
-                        `demoPluginObject:onAction:${name}`,
+                        `demoPluginObject:debug:onaction:${name}`,
                         `demo-plugin-object:on-action`
                     )
                     after(() => {
                         emit(
                             store,
-                            `demoPluginObject:onAction:${name}:after`,
+                            `demoPluginObject:debug:onaction:${name}:after`,
                             `demo-plugin-object:on-action:after`
                         )
                     })

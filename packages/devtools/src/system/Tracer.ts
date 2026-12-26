@@ -109,18 +109,39 @@ export default class Tracer implements TracerContract {
         if (!delivered && level === 'error') { console.error('Unhandled error trace event:', error) }
     }
 
-    private resolveAndRedact(payload: TracePayload): AnyObject | undefined {
-        const resolved = resolvePayload(payload)
-
-        if (!this._redactor || resolved === undefined) {
-            return resolved
-        }
-
+    private redact(payload: AnyObject): AnyObject {
         try {
-            return this._redactor(resolved)
+            return this._redactor!(payload)
         } catch (error) {
             // never leak the raw payload when redaction fails
             return { __traceRedactionError: error instanceof Error ? error.message : String(error) }
+        }
+    }
+
+    private liveContextResolver(
+        namespace: string,
+        raw: AnyObject | undefined,
+        recorded: AnyObject | undefined
+    ): (() => AnyObject | undefined) | undefined {
+        if (!this._redactor || !namespace.endsWith(':context') || !recorded || !raw) { return }
+
+        let store: unknown
+        try {
+            store = Object.getOwnPropertyDescriptor(raw, 'store')?.value
+        } catch {
+            return
+        }
+        if (!store || (typeof store !== 'object' && typeof store !== 'function')) { return }
+
+        const storeRef = new WeakRef(store)
+        return () => {
+            const liveStore = storeRef.deref()
+            if (!liveStore) { return recorded }
+
+            const refreshed = this.redact({ store: liveStore })
+            return '__traceRedactionError' in refreshed
+                ? refreshed
+                : { ...recorded, store: refreshed.store }
         }
     }
 
@@ -166,7 +187,8 @@ export default class Tracer implements TracerContract {
         }
 
         const metadata = this.buildMetadata(level, label, namespace, scope)
-        const resolved = payload !== undefined ? this.resolveAndRedact(payload) : undefined
+        const raw = payload !== undefined ? resolvePayload(payload) : undefined
+        const resolved = raw !== undefined ? (this._redactor ? this.redact(raw) : raw) : undefined
         const { actionId, groupId: payloadGroupId, ...rest } = resolved ?? {}
         const groupId = typeof this._correlation?.groupId === 'string' ? this._correlation.groupId : typeof payloadGroupId === 'string'
             ? payloadGroupId
@@ -194,7 +216,7 @@ export default class Tracer implements TracerContract {
             timestamp: Date.now()
         }
 
-        this._journal?.append(event)
+        this._journal?.append(event, this.liveContextResolver(namespace, raw, event.payload))
 
         if (matched.length === 0 && level === 'error' && this._reportUnhandledErrors) {
             console.error('Unhandled error trace event:', error)

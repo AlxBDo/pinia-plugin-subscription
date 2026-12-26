@@ -27,7 +27,7 @@ export default class DemoStore extends EnhancedStore {
         // Augment the store here if needed
         this.store.pluginIsActiveToggle = () => {
             this.state.pluginIsActive = !this.state.pluginIsActive
-            this.emit(this._store, 'debug:demostore:pluginisactivetoggle', {
+            this.emit(this._store, 'debug:DemoStore:pluginisactivetoggle', {
                 pluginIsActive: this.state.pluginIsActive
             })
         }
@@ -44,7 +44,7 @@ export default class DemoStore extends EnhancedStore {
         }
         // Using the trace method to log DemoStore methods execution
         // Store state, store and options are available using this.state, this.store and this.options
-        this.emit(this._store, 'debug:demostore:initialize')
+        this.emit(this._store, 'debug:DemoStore:initialize')
 
         this.augmentState()
         this.augmentStore()
@@ -67,19 +67,19 @@ export default class DemoStore extends EnhancedStore {
 
     private onActionCallback({ after, name, onError }: StoreOnActionCallbackParameters) {
         // Handle the mutation here
-        this.emit(this._store, `debug:demostore:onaction:${name.toLowerCase()}`)
+        this.emit(this._store, `debug:DemoStore:onaction:${name.toLowerCase()}`)
 
         after((result) => {
-            this.emit(this._store, `debug:demostore:onaction:after:${name.toLowerCase()}`, () => ({ actionResult: result }))
+            this.emit(this._store, `debug:DemoStore:onaction:after:${name.toLowerCase()}`, () => ({ actionResult: result }))
         })
 
         onError((error) => {
-            this.emit(this._store, `debug:demostore:onaction:error:${name.toLowerCase()}`, () => ({ actionError: error }))
+            this.emit(this._store, `debug:DemoStore:onaction:error:${name.toLowerCase()}`, () => ({ actionError: error }))
         })
     }
 
     private onMutationCallback(_mutation: SubscriptionCallbackMutation<StateTree>) {
         // Handle the mutation here
-        this.emit(this._store, 'debug:demostore:onmutation')
+        this.emit(this._store, 'debug:DemoStore:onmutation')
     }
 }

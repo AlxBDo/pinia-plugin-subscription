@@ -34,6 +34,8 @@ export function describeSubscribers(subscribers: unknown[]): Record<string, unkn
 export function buildContextView(payload: Record<string, unknown>): Record<string, unknown> {
     const view = { ...payload }
 
+    delete view.operation
+
     if (Array.isArray(view.subscribers)) {
         view.subscribers = describeSubscribers(view.subscribers)
     }

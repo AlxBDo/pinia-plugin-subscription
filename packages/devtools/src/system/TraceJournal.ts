@@ -11,6 +11,7 @@ import type {
     TraceJournalListener,
     TraceJournalOptions,
     TraceJournalSnapshot,
+    TracePayloadResolver,
     TraceSide
 } from '../types/trace'
 
@@ -76,6 +77,7 @@ export function createTraceJournal({ maxEventsPerStore }: TraceJournalOptions = 
     const max = Math.max(1, Math.floor(maxEventsPerStore ?? defaultMaxEventsPerStore))
     const entries = new Map<string, ScopeEntry>()
     const listeners = new Set<TraceJournalListener>()
+    const payloadResolvers = new WeakMap<TraceEvent, TracePayloadResolver>()
     let seq = 0
 
     function getEntry(scope: string): ScopeEntry {
@@ -109,10 +111,11 @@ export function createTraceJournal({ maxEventsPerStore }: TraceJournalOptions = 
     }
 
     return {
-        append(event) {
+        append(event, payloadResolver) {
             const entry = getEntry(event.scope ?? journalGlobalScope)
             const target = isKept(event) ? entry.kept : entry.rings[event.side ?? 'client']
             entry.dropped += pushCapped(target, event, max)
+            if (payloadResolver) { payloadResolvers.set(event, payloadResolver) }
 
             listeners.forEach(listener => {
                 try {
@@ -133,6 +136,7 @@ export function createTraceJournal({ maxEventsPerStore }: TraceJournalOptions = 
         getDropped: scope => entries.get(scope)?.dropped ?? 0,
         getEvents,
         getScopes: () => [...entries.keys()],
+        resolvePayload: event => payloadResolvers.get(event)?.() ?? event.payload,
         import(snapshot) {
             const raw = (snapshot as Partial<TraceJournalSnapshot> | null)?.events
             if (!Array.isArray(raw)) { return 0 }
