@@ -234,7 +234,7 @@ if (import.meta.env.DEV) {
 | `shortcut` | `Alt+Shift+P` | Toggle shortcut, `false` to disable |
 | `container` | `document.body` | Element the panel host is appended to |
 
-`mountTraceDevtools` returns `{ open, close, toggle, unmount }`. It does nothing outside a browser or without a journal. The panel uses `vue` (a peer dependency). The Context tab re-reads the store on render; redaction can instead provide a copied payload.
+`mountTraceDevtools` returns `{ open, close, toggle, unmount }`. It does nothing outside a browser or without a journal. The panel uses `vue` (a peer dependency). The Context tab re-reads the live store on render. With redaction enabled, each refreshed view is redacted again while the recorded event and serialized snapshots keep their safe copied payload.
 
 ## Emitting your own events
 

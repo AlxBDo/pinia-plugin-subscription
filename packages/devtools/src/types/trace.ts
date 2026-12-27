@@ -46,19 +46,22 @@ export interface TraceJournalSnapshot {
 }
 
 export type TraceJournalListener = (event: TraceEvent) => void
+export type TracePayloadResolver = () => AnyObject | undefined
 
 /**
  * Ordered record of every trace event of a registry, grouped by store, readable at any time
  * and independent of console listeners.
  */
 export interface TraceJournal {
-    append: (event: TraceEvent) => void
+    append: (event: TraceEvent, payloadResolver?: TracePayloadResolver) => void
     /** Clears the events of a store, or of every store when `scope` is omitted. */
     clear: (scope?: string) => void
     /** Number of events evicted from a store because of the size cap. */
     getDropped: (scope: string) => number
     /** Events of a store ordered by `seq`. */
     getEvents: (scope: string) => TraceEvent[]
+    /** Resolves a refreshed, redacted context payload when available, otherwise returns the recorded payload. */
+    resolvePayload?: (event: TraceEvent) => AnyObject | undefined
     /**
      * Replaces the events imported earlier with those of a snapshot produced by `serialize()`, typically on the server.
      * Unknown or malformed entries are skipped. Imported events are marked `side: 'server'` and ordered before local ones.

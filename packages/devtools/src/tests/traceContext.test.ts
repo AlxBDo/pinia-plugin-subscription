@@ -59,6 +59,15 @@ describe('traceContext', () => {
         expect(Object.keys(view.subscribers as object)).toEqual(['persist'])
     })
 
+    it('omits operation metadata from the displayed context', () => {
+        const view = buildContextView({
+            operation: { kind: 'plugin' },
+            store: { $id: 'cart' }
+        })
+
+        expect(view).toEqual({ store: { $id: 'cart' } })
+    })
+
     it('prefers the plugin storeOptions, like the console', () => {
         const view = buildContextView({ options: { actions: {}, storeOptions: { actions: {}, persist: true } } })
 

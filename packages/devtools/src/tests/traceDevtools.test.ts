@@ -34,22 +34,33 @@ describe('mountTraceDevtools', () => {
         handle.destroy?.()
     })
 
-    it('re-reads the live store on each render, so members added after the context event show up', async () => {
-        const registry = createTracerRegistry({ journal: true })
+    it('re-reads and redacts the live store on each render', async () => {
+        const registry = createTracerRegistry({ journal: true, redact: true })
         const tracer = registry.tracerHandler.createTracer('Store')
-        const store: Record<string, unknown> = { $id: 'cart' }
+        const store: Record<string, unknown> = { $id: 'cart', count: 0, token: 'secret' }
         tracer.debug('PluginSubscription:context', 'pluginsubscription:context', { store }, 'cart')
+        const context = registry.journal!.getEvents('cart')[0]!
         const handle = mountTraceDevtools(registry, { open: true })
         await flush()
 
         Array.from(shadow().querySelectorAll('button')).find(b => b.textContent === 'Context')!.click()
         await flush()
         expect(shadow().textContent).not.toContain('inheritedAction')
+        expect(shadow().textContent).toContain('count: 0')
+        expect(shadow().textContent).toContain('token: [REDACTED]')
+        expect(shadow().textContent).not.toContain('secret')
 
+        store.count = 1
         store.inheritedAction = () => { }
         tracer.debug('Extended', 'ns', undefined, 'cart')
         await flush()
+        expect(context.payload).toMatchObject({ store: { count: 0, token: '[REDACTED]' } })
+        expect(registry.journal!.resolvePayload!(context)).toMatchObject({
+            store: { count: 1, inheritedAction: expect.any(Function), token: '[REDACTED]' }
+        })
         expect(shadow().textContent).toContain('inheritedAction')
+        expect(shadow().textContent).toContain('count: 1')
+        expect(shadow().textContent).not.toContain('count: 0')
         handle.destroy?.()
     })
 

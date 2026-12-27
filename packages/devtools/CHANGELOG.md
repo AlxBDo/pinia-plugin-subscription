@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Derive group identifiers from generic operation events; `traceGroups` is now exported by devtools.
 - Derive generic event labels and namespaces from event names and convert error events to error traces.
 
+### Fixed
+- Hide plugin operation metadata from each store's Context view.
+- Refresh the live store state in the Context view after state changes while preserving payload redaction.
+
 ## [1.0.0-beta.2]
 
 ### Fixed

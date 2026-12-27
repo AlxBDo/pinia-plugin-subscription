@@ -174,21 +174,21 @@ export const TraceDevtoolsPanel = defineComponent({
                 h('div', { class: 'pps-body' }, [
                     current?.dropped ? h('div', { class: 'pps-notice' }, `${current.dropped} older events dropped (size cap)`) : null,
                     !scope.value ? h('div', { class: 'pps-muted' }, 'No store traced yet.') : null,
-                    state.tab === 'context' ? renderContext(events.value) : renderTimeline(timeline.value, state)
+                    state.tab === 'context' ? renderContext(events.value, props.journal) : renderTimeline(timeline.value, state)
                 ])
             ])
         }
     }
 })
 
-function renderContext(events: TraceEvent[]): VNode {
+function renderContext(events: TraceEvent[], journal: TraceJournal): VNode {
     const context = findContextEvent(events)
     if (!context) { return h('div', { class: 'pps-muted' }, 'No context recorded for this store.') }
 
+    const payload = journal.resolvePayload?.(context) ?? context.payload ?? {}
     return h('div', null, [
-        h('div', { class: 'pps-muted' }, `Recorded ${formatTime(context.timestamp)} (live objects are shown as they were serialized now)`),
-        // Not cached: the store is live and gets extended after the context event (deferred hydration), so each render re-reads it.
-        renderValue(undefined, toSerializable(buildContextView(context.payload ?? {})))
+        h('div', { class: 'pps-muted' }, `Recorded ${formatTime(context.timestamp)} (live store state is re-read on each render)`),
+        renderValue(undefined, toSerializable(buildContextView(payload)))
     ])
 }
 
