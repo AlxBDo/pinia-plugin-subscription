@@ -45,6 +45,7 @@ with `createPlugin()` to use their features:
 
 - **[pinia-plugin-subscription-devtools](packages/devtools/README.md):** structured tracing with filtered listeners, a per-store journal, payload redaction and an in-page panel.
 - **[pinia-plugin-state-snapshots](packages/state-snapshots/README.md):** opt-in `$reset` wrapping and reset callbacks, plus state rollback when configured actions fail.
+- **[pinia-plugin-resource](packages/resource/README.md):** repository-backed resources with collection criteria, configurable mappings and request lifecycle management.
 - **[pinia-plugin-extending-store](https://github.com/AlxBDo/extending-pinia-store):** compose state, getters and actions from parent stores into a child store.
 - **[pinia-plugin-persist-state](https://github.com/AlxBDo/pinia-plugin-persist-state):** persist store state to browser storage or IndexedDB, with optional encryption.
 - **[pinia-plugin-action-flow](https://github.com/AlxBDo/pinia-plugin-action-flow):** define before/after flows around store actions, including validation and side effects.
@@ -55,7 +56,7 @@ Discover more compatible plugins on the [`pinia-plugin-subscription` GitHub topi
 
 - **Diagnostic events:** the plugin and `EnhancedStore` emit events on the shared event registry. The optional `pinia-plugin-subscription-devtools` turns them into traces; see its [tracing documentation](packages/devtools/docs/tracing.md).
 - **SSR and hydration control:** Configure whether each subscribed plugin runs on the server, the client, or only after client hydration.
-- **Lifecycle safety:** Internal hydration ordering is now guarded so `hydrate()` completes before `afterHydration()` and disposed stores do not retain stale subscriber metadata.
+- **Lifecycle safety:** `hydrate()` completes before `afterHydration()`; failed wrapper initialization is reported and cleaned up without delivering a partial instance, and disposal clears stale subscriber metadata.
 
 Subscriber delivery and cleanup tracking are scoped per Pinia store instance,
 even when stores from different Pinia instances share the same `$id`.

@@ -1,0 +1,195 @@
+# pinia-plugin-resource
+
+`pinia-plugin-resource` connects Pinia stores to application-supplied repositories.
+It is a subscriber for `pinia-plugin-subscription`; repositories are ordinary
+objects and need not depend on Pinia or HTTP.
+
+## Installation
+
+```bash
+npm install pinia vue pinia-plugin-subscription pinia-plugin-resource
+```
+
+```ts
+import { createApp } from 'vue'
+import { createPinia } from 'pinia'
+import { createPlugin } from 'pinia-plugin-subscription'
+import { createResourceSubscriber } from 'pinia-plugin-resource'
+import App from './App.vue'
+
+const pinia = createPinia()
+pinia.use(createPlugin([createResourceSubscriber()]))
+createApp(App).use(pinia).mount('#app')
+```
+
+Create a separate subscriber and Pinia instance for each application or SSR
+request. Do not share request-specific repositories between users.
+
+## Collections
+
+```ts
+import { defineAStore } from 'pinia-plugin-subscription'
+import type { ResourceCollectionState } from 'pinia-plugin-resource'
+
+interface Property {
+  id: number
+  name: string
+}
+
+interface PropertyFilters {
+  insured: boolean
+}
+
+interface PropertySort {
+  field: string
+  direction: 'asc' | 'desc'
+}
+
+interface PropertiesState extends ResourceCollectionState<PropertyFilters, PropertySort> {
+  items: Property[]
+}
+
+type PropertiesStore = Record<never, never>
+
+const propertyRepository = {
+  async findAll(
+    query: ResourceCollectionState<PropertyFilters, PropertySort>,
+    { signal }: { signal: AbortSignal },
+  ): Promise<Property[]> {
+    const response = await fetch('/api/properties', { signal })
+    if (!response.ok) throw new Error(`Request failed: ${response.status}`)
+    // Translate query into the format expected by your API.
+    return response.json()
+  },
+}
+
+export const useProperties = defineAStore<PropertiesStore, PropertiesState>('properties', () => ({}), {
+  resource: {
+    repository: propertyRepository,
+    collection: {
+      initial: {
+        filters: { insured: false },
+        sort: { field: 'name', direction: 'asc' },
+      },
+      immediate: true,
+    },
+  },
+})
+```
+
+For production, pass the query to your API; the example omits API-specific
+serialization. Alternatively, `repository` may be a factory called with the
+store once per store instance.
+
+The collection initializes `filters` to `{}`, `sort` to `null`, `page` to `1`,
+`itemsPerPage` to `10`, and `items` to `[]` unless configured otherwise.
+`target` changes the result property. Existing state values are preserved,
+including hydrated state; a conflicting action or getter is an error. Initial
+filter and sort values are cloned for each store.
+
+The default `load` mapping watches the criteria and calls
+`repository.findAll({ filters, sort, page, itemsPerPage }, { signal })`.
+It assigns the result to the collection target. The repository may ignore the
+second argument, but accepting `signal` allows aborting obsolete work.
+Changing filters resets `page` to 1 by default; set
+`resetPageOnFilterChange: false` to disable this.
+
+Initial loading is opt-in via `collection.immediate`; watching later changes
+is always enabled. This avoids refetching hydrated data by default. Alternatively:
+
+```ts
+const store = useProperties()
+await store.$resource?.refresh()
+store.filters.insured = true
+```
+
+The optional `$resource` type reflects that not every store is configured.
+Its `status` object is keyed by mapping name and contains `pending` and
+`error`. This operational state is reactive but is not part of `$state`.
+The explicit `defineAStore<PropertiesStore, PropertiesState>` types expose
+the plugin-added state without casts at each use. The example uses a setup
+store because the options-store overload requires its `state()` function to
+return all properties in `PropertiesState`; here the subscriber adds them.
+Register the subscriber before creating the store. These properties become
+available when it runs, which may be deferred by its execution policy.
+
+## Mappings
+
+Mappings are keyed by name. `trigger` is `watch`, `action` (`before` or
+`after`), or `manual`. `method` names the repository method. `args` receives
+the store, an abort signal and, for action triggers, the action name, arguments
+and optional result. `apply` receives the result and the same context.
+
+```ts
+resource: {
+  repository: repository,
+  mappings: {
+    save: {
+      trigger: { type: 'action', name: 'markSaved', phase: 'after' },
+      method: 'save',
+      args: ({ action, signal }) => [action?.args[0], { signal }],
+      apply: (result, { store }) => { store.lastSaved = result },
+      concurrency: 'parallel',
+    },
+    reload: {
+      trigger: { type: 'manual' },
+      method: 'findAll',
+      args: ({ signal }) => [{ signal }],
+      refresh: { intervalMs: 60_000 },
+    },
+  },
+}
+```
+
+Action triggers observe the action; their asynchronous calls are **not**
+awaited by the action and their errors do not cause its rollback. To make
+the caller wait and propagate errors, explicitly await
+`store.$resource?.refresh('save')` inside the action and use a `manual`
+trigger instead.
+
+Use `defineResourceMapping<Store, Repository>()` for compile-time checking of
+the selected method, its arguments and its result. The application must
+still supply the matching repository to the store.
+
+Mappings can be configured globally through `createResourceSubscriber` and
+overridden per store. The merge order is built-in collection mapping, global
+mapping, then store mapping. An entry replaces the entire previous entry;
+`false` disables it. Defaults for `debounceMs` and `concurrency` are merged
+from global to store, then overridden by an individual mapping. All repository
+methods must exist when the store is initialized.
+The subscriber merges these options separately for each opted-in store without
+changing the supplied configuration. If initialization fails, the error is
+reported and the resource's partially installed state and resources are cleaned up.
+
+`debounceMs` applies to automatic triggers. Manual `refresh()` runs
+immediately and cancels any queued debounce for that mapping. Policies:
+
+- `latest`: abort earlier requests and discard their results, even if the
+  repository ignores the signal. This is the default for collection loading.
+- `parallel`: run requests independently. This is the default for other mappings.
+- `skip-while-running`: reuse the pending request.
+
+Do not use `latest` or debounce for writes unless the application explicitly
+accepts their consequences: aborting a request does not undo a server write.
+Manual calls reject on errors and cancelled calls reject with `AbortError`.
+Automatic errors update `status` and call `onError`, or are logged if no
+handler was provided. Cancellation is not reported as an automatic error.
+
+`refresh.intervalMs` periodically invokes the mapping, or the mapping named
+by its optional `mapping` property. Timers, watchers and pending requests are
+cleaned up on `$dispose()`.
+
+## SSR and snapshots
+
+Intervals and immediate watchers do not start on the server. Load data
+explicitly and await `$resource.refresh()` from the application's SSR
+prefetch hook. Set `environment: 'server' | 'client'` on
+`createResourceSubscriber` if automatic environment detection is unsuitable.
+The subscriber's `execution` and `hydrationScheduler` options follow
+`pinia-plugin-subscription`'s lifecycle policies.
+
+The resource subscriber defaults to order `-1`, before the current snapshots
+subscriber. This allows its synchronously added state to be captured by
+`pinia-plugin-state-snapshots`. Overrides, deferred subscribers and later
+asynchronous state additions can change which values the reset captures.
+The resource plugin does not itself implement `$reset`.

@@ -1,0 +1,36 @@
+{
+  "name": "pinia-plugin-resource",
+  "version": "0.1.0-beta.0",
+  "description": "Repository-backed resources for Pinia stores",
+  "type": "module",
+  "sideEffects": false,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AlxBDo/pinia-plugin-subscription.git",
+    "directory": "packages/resource"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/pinia-plugin-resource.js"
+    }
+  },
+  "main": "./dist/pinia-plugin-resource.js",
+  "types": "./dist/index.d.ts",
+  "files": ["dist", "LICENSE", "CHANGELOG.md"],
+  "engines": { "node": ">=18" },
+  "publishConfig": { "access": "public", "provenance": true },
+  "scripts": {
+    "prebuild": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "build": "vite build && tsc --emitDeclarationOnly --outDir dist && node ../../scripts/check-dist-leaks.mjs packages/resource"
+  },
+  "peerDependencies": {
+    "pinia": "^2.0.0 || ^3.0.0",
+    "pinia-plugin-subscription": "^1.0.2-beta.0",
+    "vue": "^3.0.0"
+  },
+  "devDependencies": {
+    "pinia-plugin-subscription": "file:../.."
+  }
+}

@@ -123,5 +123,12 @@ The built-in `EnhancedStore.customizeStore()` factory performs both wrapper
 initialization and disposal setup. If you provide a custom factory, ensure it
 preserves the required setup rather than only calling the constructor.
 
+If `init()` fails, the built-in factory reports the error, runs the
+instance's registered `onDispose()` callbacks, and returns `undefined`.
+The subscriber is not delivered, and other subscribers can still run.
+Register cleanup before acquiring resources that might need releasing if
+initialization fails. The factory cannot undo side effects for which no
+cleanup was registered; each wrapper owns that cleanup.
+
 For execution settings and SSR lifecycle guidance, see
 [Execution and hydration](subscriber-lifecycle.md).

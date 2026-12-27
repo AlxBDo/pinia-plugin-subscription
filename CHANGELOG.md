@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Add the `pinia-plugin-resource` workspace for repository-backed resources and collections.
 - Provide `createEventPublisher` to emit events for a source and optional store without a devtools dependency.
 - Allow applications to supply a shared events registry and register unscoped event observers before plugin execution.
 
@@ -18,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nested subscriptions receive the same event registry as their parent.
 
 ### Fixed
+- Do not deliver a partially initialized `EnhancedStore`; report initialization failures and run only that instance's registered disposal callbacks.
 - Type class-based event subscription callbacks as `StoreEvent` instead of `any`.
 
 ## [1.0.1]

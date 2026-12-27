@@ -156,10 +156,11 @@ export default class EnhancedStore extends StoreEventSubscriberBase {
                 try {
                     instance.init()
                     instance.onStoreDispose()
+                    return instance
                 } catch (error) {
                     instance.reportError(instance._store, 'debug:store:plugin:initialization:failed', error)
+                    instance.cleanupStore()
                 }
-                return instance
             }
         }
     }
