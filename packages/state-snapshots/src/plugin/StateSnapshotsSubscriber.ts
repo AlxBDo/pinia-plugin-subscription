@@ -16,7 +16,7 @@ export class StateSnapshotsSubscriberClass extends StoreSubscriber<StateSnapshot
 
     constructor() {
         super(StateSnapshots)
-        this.execution = { order: 0 }
+        this.execution = { order: 999 }
     }
 
     public override invoke(context: PiniaPluginContext, pluginOptions?: PluginOptions) {
