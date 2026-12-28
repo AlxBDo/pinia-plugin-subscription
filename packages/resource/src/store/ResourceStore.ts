@@ -48,7 +48,6 @@ export class ResourceStore extends EnhancedStore {
   }
 
   protected override init(): void {
-    super.init()
     this.onDispose(() => this.dispose())
     try {
       this.repository = typeof this.config.repository === 'function'

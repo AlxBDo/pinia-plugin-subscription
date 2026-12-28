@@ -2,15 +2,17 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
+import { createListsApi } from './demo/server/listsApi'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
 export default defineConfig({
   root: resolve(__dirname, 'demo'),
-  plugins: [vue()],
+  plugins: [vue(), createListsApi()],
   // Resolve the package to its sources: no build required, hot reload on src/ changes
   resolve: {
     alias: [
+      { find: /^pinia-plugin-resource$/, replacement: resolve(__dirname, 'packages/resource/src/index.ts') },
       { find: /^pinia-plugin-subscription-devtools$/, replacement: resolve(__dirname, 'packages/devtools/src/index.ts') },
       { find: /^pinia-plugin-state-snapshots$/, replacement: resolve(__dirname, 'packages/state-snapshots/src/index.ts') },
       { find: /^pinia-plugin-subscription\/helpers$/, replacement: resolve(__dirname, 'src/lib/helpers.ts') },

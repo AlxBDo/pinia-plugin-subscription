@@ -3,6 +3,7 @@ import { createPinia, type StateTree } from 'pinia'
 import { createPlugin } from 'pinia-plugin-subscription'
 import { createTraceDevtools } from 'pinia-plugin-subscription-devtools'
 import { StateSnapshotsSubscriber } from 'pinia-plugin-state-snapshots'
+import { createResourceSubscriber } from 'pinia-plugin-resource'
 import type { PluginRuntimeEnvironment, StoreSubscriberInterface } from 'pinia-plugin-subscription/types'
 import { ExtendsPiniaStore } from 'pinia-plugin-extending-store'
 
@@ -30,6 +31,7 @@ export function createDemoApp(
         createDemoPluginClass(),
         createDemoPluginObject(),
         ExtendsPiniaStore,
+        createResourceSubscriber({ environment: runtimeEnvironment }),
         StateSnapshotsSubscriber,
         ...extraSubscribers
     ]
