@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Publish request outcome events from `pinia-plugin-resource`; the demo lists experiment now writes through store actions and listens to these events.
 - Add a server-side, in-memory lists API to the demo and register the resource subscriber for the local lists experiment.
 - Add the `pinia-plugin-resource` workspace for repository-backed resources and collections.
 - Provide `createEventPublisher` to emit events for a source and optional store without a devtools dependency.

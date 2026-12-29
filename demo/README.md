@@ -10,8 +10,10 @@ npm run dev:ssr   # Vue SSR with client hydration
 Both modes resolve the subscription, resource, devtools and state-snapshots packages to their workspace sources (see `vite.demo.config.ts`): no build is required and edits are hot-reloaded. In SSR mode, every request creates a fresh Vue app, Pinia instance, tracer registry, and demo hydration subscribers. A server-only subscriber asynchronously prepares request data (language from the `Accept-Language` header, path, render time); the server waits for its `hydrate()` hook before rendering and serializing Pinia state. A client-only subscriber with `hydration: 'defer'` then fills browser-only data (time zone, viewport, color scheme) after hydration. Both target the same store, and the plugin skips each one in the other environment; a timeline in the page shows which environment performed each step. The in-memory loader stands in for a request-scoped database or API call. The client traces are shown in the in-page panel (`Alt+Shift+P`); in SSR mode the server traces are embedded in the page and appear in the same panel.
 
 The local, git-ignored lists experiment uses `pinia-plugin-resource` to load its
-collection from `/api/demo/lists`; additions and deletions use the same API and
-reload the store. In the lists component, reset also deletes all lists from the
+collection from `/api/demo/lists`; additions and deletions are store actions
+mapped to the repository, which reload the store once they succeed. The
+component listens to the resource events through the events registry provided by
+the application. In the lists component, reset also deletes all lists from the
 demo API through an explicitly registered reset callback; the operation affects
 every client of that server. Deletion errors are displayed in the component,
 and the local reset is not rolled back if deletion fails. The callback is

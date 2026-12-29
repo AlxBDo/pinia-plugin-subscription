@@ -69,6 +69,7 @@ export class ResourceStore extends EnhancedStore {
       const getConfig = () => this.config
       const executor = new ResourceRequestExecutor(
         this._store, this.repository, this.mappings, this.periodicTargets, getConfig,
+        (event, payload, error) => { this.emit(this._store, event, { ...payload }, { error }) },
       )
       this.scheduler = new ResourceScheduler(this._store, this.mappings, executor, getConfig)
       const controller: ResourceController = {

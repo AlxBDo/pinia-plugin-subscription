@@ -8,6 +8,7 @@ import type { PluginRuntimeEnvironment, StoreSubscriberInterface } from 'pinia-p
 import { ExtendsPiniaStore } from 'pinia-plugin-extending-store'
 
 import App from './App.vue'
+import { eventsRegistryKey } from './injectionKeys'
 import { createDemoPluginClass } from './plugins/DemoPluginClass'
 import { createDemoPluginObject } from './plugins/demoPluginObject'
 
@@ -42,6 +43,7 @@ export function createDemoApp(
     }))
 
     app.use(pinia)
+    app.provide(eventsRegistryKey, tracerRegistry.eventsRegistry)
 
     return {
         app, pinia,

@@ -1,7 +1,8 @@
 import { reactive } from 'vue'
 import type { StoreGeneric } from 'pinia'
-import type { ResourceAction, ResourceConcurrency, ResourceContext, ResourceMapping, ResourceStatus } from '../types'
-import type { ResolvedResourceStoreOptions } from '../types/internal'
+import type { ResourceAction, ResourceConcurrency, ResourceContext, ResourceEventPayload, ResourceMapping, ResourceStatus } from '../types'
+import type { ResolvedResourceStoreOptions, ResourceEventPublisher } from '../types/internal'
+import { RESOURCE_EVENTS } from '../events'
 
 interface RunningMapping {
   sequence: number
@@ -13,6 +14,7 @@ export class ResourceRequestExecutor {
   readonly statuses = reactive<Record<string, ResourceStatus>>(Object.create(null))
   private readonly running = new Map<string, RunningMapping>()
   private disposed = false
+  private operations = 0
 
   constructor(
     private readonly store: StoreGeneric,
@@ -20,6 +22,7 @@ export class ResourceRequestExecutor {
     private readonly mappings: Map<string, ResourceMapping>,
     private readonly periodicTargets: Set<string>,
     private readonly getConfig: () => ResolvedResourceStoreOptions,
+    private readonly publish: ResourceEventPublisher,
   ) {
     for (const name of mappings.keys()) {
       this.statuses[name] = { pending: 0, error: null }
@@ -64,6 +67,16 @@ export class ResourceRequestExecutor {
     status.pending++
     status.error = null
     const context: ResourceContext = { store: this.store, signal: abort.signal, action }
+    const operation: ResourceEventPayload = {
+      mapping: name,
+      operationId: ++this.operations,
+      ...(action ? { action: action.name } : {}),
+    }
+    let cancelled = false
+    const cancellation = () => {
+      cancelled = true
+      return new DOMException('Resource request cancelled', 'AbortError')
+    }
     const promise = (async () => {
       let rejectOnAbort: (() => void) | undefined
       const request = new Promise<unknown>((resolve, reject) => {
@@ -76,14 +89,14 @@ export class ResourceRequestExecutor {
       try {
         const result = await request
         if (this.disposed || abort.signal.aborted || (concurrency === 'latest' && sequence !== state.sequence)) {
-          throw new DOMException('Resource request cancelled', 'AbortError')
+          throw cancellation()
         }
 
         mapping.apply?.(result, context)
         return result
       } catch (error) {
         if (this.disposed || abort.signal.aborted || (concurrency === 'latest' && sequence !== state.sequence)) {
-          throw new DOMException('Resource request cancelled', 'AbortError')
+          throw cancellation()
         }
 
         status.error = error
@@ -100,6 +113,13 @@ export class ResourceRequestExecutor {
     }, () => {
       if (state.current === promise) state.current = undefined
     })
+    // Attached last: listeners observe a settled status and a released `skip-while-running` slot.
+    void promise.then(
+      () => this.publish(RESOURCE_EVENTS.SUCCESS, operation),
+      error => cancelled
+        ? this.publish(RESOURCE_EVENTS.CANCELLED, operation)
+        : this.publish(RESOURCE_EVENTS.ERROR, operation, error),
+    )
     return promise
   }
 

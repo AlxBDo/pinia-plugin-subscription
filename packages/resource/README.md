@@ -186,6 +186,49 @@ handler was provided. Cancellation is not reported as an automatic error.
 by its optional `mapping` property. Timers, watchers and pending requests are
 cleaned up on `$dispose()`.
 
+## Request events
+
+Each started request ends with exactly one event, published after the status is
+updated and `apply` has run. The plugin never waits for listeners, and the
+behavior of Pinia actions is unchanged.
+
+| Constant | Event | Meaning |
+|---|---|---|
+| `RESOURCE_EVENTS.SUCCESS` | `resource:success` | The request and `apply` succeeded. |
+| `RESOURCE_EVENTS.ERROR` | `resource:error` | `args`, the repository method or `apply` failed; the failure is in `event.error`. |
+| `RESOURCE_EVENTS.CANCELLED` | `resource:cancelled` | The request was replaced (`latest`) or its store disposed. |
+
+`event.scope` is the store id. `event.payload` is a `ResourceEventPayload`:
+`mapping`, `operationId` (unique among the requests of a store instance) and,
+for action triggers, `action`. Arguments and results are not published, but
+anyone holding the registry can listen, and `event.error` is forwarded as is.
+A request still waiting for its debounce delay has not started and emits
+nothing. A reused `skip-while-running` request emits a single event.
+
+Events are received through the registry passed to the plugin. Create one per
+application (never share it between SSR requests) and provide it to components:
+
+```ts
+const eventsRegistry = createEventsRegistry() // pinia-plugin-subscription/helpers
+pinia.use(createPlugin([createResourceSubscriber()], { eventsRegistry }))
+app.provide(eventsRegistryKey, eventsRegistry)
+
+// In a component
+const listener = inject(eventsRegistryKey)!.createSubscriber('my-view')
+listener.addSubscription(RESOURCE_EVENTS.ERROR, showError, { scope: store.$id })
+onUnmounted(() => listener.unsubscribe())
+```
+
+Events are not retained: subscribe before triggering the operation. Work that
+keeps a store consistent, such as reloading after a write, belongs in the
+mapping or the store rather than in a component that may be unmounted:
+
+```ts
+apply: (_result, { store }) => {
+  void store.$resource?.refresh('load').catch(() => {}) // reported in status.load.error
+}
+```
+
 ## SSR and snapshots
 
 Intervals and immediate watchers do not start on the server. Load data

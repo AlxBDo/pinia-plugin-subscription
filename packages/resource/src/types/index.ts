@@ -81,6 +81,15 @@ export interface ResourceSubscriberOptions {
   onError?: (error: unknown, details: { store: StoreGeneric; mapping: string }) => void
 }
 
+/** Payload of the `resource:*` events. Arguments and results are deliberately left out. */
+export interface ResourceEventPayload {
+  mapping: string
+  /** Unique among the requests of one store instance. */
+  operationId: number
+  /** Name of the store action which triggered the request. */
+  action?: string
+}
+
 export interface ResourceStatus {
   pending: number
   error: unknown

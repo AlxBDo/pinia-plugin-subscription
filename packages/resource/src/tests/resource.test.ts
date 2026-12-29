@@ -4,7 +4,9 @@ import { StateSnapshotsSubscriber } from 'pinia-plugin-state-snapshots'
 import { createApp, createSSRApp, h, nextTick, onServerPrefetch, ref } from 'vue'
 import { renderToString } from '@vue/server-renderer'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createResourceSubscriber } from '../index'
+import { createResourceSubscriber, RESOURCE_EVENTS } from '../index'
+import { createEventsRegistry } from 'pinia-plugin-subscription/helpers'
+import type { StoreEvent } from 'pinia-plugin-subscription/types'
 import type { ResourceStoreOptions, ResourceSubscriberOptions } from '../types'
 
 function install(resource?: ResourceStoreOptions, options: ResourceSubscriberOptions = {}) {
@@ -38,6 +40,66 @@ afterEach(() => {
 })
 
 describe('resource subscriber', () => {
+  it('publishes the outcome of each request without its arguments or result', async () => {
+    const eventsRegistry = createEventsRegistry()
+    const pinia = createPinia()
+    pinia.use(createPlugin([createResourceSubscriber({ environment: 'client', onError: () => {} })], { eventsRegistry }))
+    createApp({}).use(pinia)
+    const pending = [deferred<string>(), deferred<string>(), deferred<string>(), deferred<string>()]
+    const save = vi.fn()
+    pending.forEach(request => save.mockReturnValueOnce(request.promise))
+    const useStore = defineStore('events', {
+      state: () => ({ value: '' }),
+      actions: { save(_value: string) {} },
+      storeOptions: {
+        resource: {
+          repository: { save },
+          mappings: {
+            save: {
+              trigger: { type: 'action', name: 'save' },
+              method: 'save',
+              args: ({ action }) => [action!.args[0]],
+              apply: (result, { store }) => { store.value = result as string },
+              concurrency: 'latest',
+            },
+          },
+        },
+      },
+    })
+    const events: unknown[] = []
+    const listener = eventsRegistry.createSubscriber('listener')
+    const record = (event: StoreEvent) => {
+      events.push({
+        name: event.name, scope: event.scope, payload: event.payload, error: event.error,
+        pending: store.$resource!.status.save!.pending, value: store.value,
+      })
+    }
+    Object.values(RESOURCE_EVENTS).forEach(name => listener.addSubscription(name, record))
+    const store = useStore(pinia)
+
+    store.save('secret')
+    store.save('second')
+    pending[1]!.resolve('saved')
+    await vi.waitFor(() => expect(events).toHaveLength(2))
+    const failure = new Error('refused')
+    store.save('third')
+    pending[2]!.reject(failure)
+    await vi.waitFor(() => expect(events).toHaveLength(3))
+    store.save('fourth')
+    store.$dispose()
+    await vi.waitFor(() => expect(events).toHaveLength(4))
+
+    const payload = (operationId: number) => ({ mapping: 'save', action: 'save', operationId })
+    expect(events).toMatchObject([
+      { name: RESOURCE_EVENTS.CANCELLED, scope: 'events', payload: payload(1) },
+      { name: RESOURCE_EVENTS.SUCCESS, payload: payload(2), pending: 0, value: 'saved' },
+      { name: RESOURCE_EVENTS.ERROR, payload: payload(3), error: failure, pending: 0 },
+      { name: RESOURCE_EVENTS.CANCELLED, payload: payload(4) },
+    ])
+    expect(events.map(event => (event as { payload: object }).payload)).toStrictEqual([1, 2, 3, 4].map(payload))
+    listener.unsubscribe()
+  })
+
   it('only enables configured stores and supports per-store repositories', async () => {
     const plain = install()
     expect(plain.store.$resource).toBeUndefined()
