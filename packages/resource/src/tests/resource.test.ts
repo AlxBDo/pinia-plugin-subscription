@@ -342,6 +342,60 @@ describe('resource subscriber', () => {
     expect(poll).toHaveBeenCalledTimes(3)
   })
 
+  it('uses latest by default for periodic refresh targets', async () => {
+    vi.useFakeTimers()
+    const first = deferred<string[]>()
+    const second = deferred<string[]>()
+    const fetch = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+    const { store } = install({
+      repository: { fetch },
+      mappings: {
+        poll: { trigger: { type: 'manual' }, method: 'fetch', refresh: { intervalMs: 100, mapping: 'reload' } },
+        reload: {
+          trigger: { type: 'manual' },
+          method: 'fetch',
+          args: ({ signal }) => [{ signal }],
+          apply: (result, { store }) => { store.value = result.length },
+        },
+      },
+    })
+
+    await vi.advanceTimersByTimeAsync(200)
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(fetch.mock.calls[0]![0].signal.aborted).toBe(true)
+
+    second.resolve(['new'])
+    await vi.waitFor(() => expect(store.value).toBe(1))
+    first.resolve(['old'])
+    await nextTick()
+    expect(store.value).toBe(1)
+    store.$dispose()
+  })
+
+  it('allows a periodic refresh target to override latest', async () => {
+    vi.useFakeTimers()
+    const first = deferred<string[]>()
+    const second = deferred<string[]>()
+    const fetch = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+    const { store } = install({
+      repository: { fetch },
+      mappings: {
+        poll: { trigger: { type: 'manual' }, method: 'fetch', refresh: { intervalMs: 100, mapping: 'reload' } },
+        reload: {
+          trigger: { type: 'manual' },
+          method: 'fetch',
+          args: ({ signal }) => [{ signal }],
+          concurrency: 'parallel',
+        },
+      },
+    })
+
+    await vi.advanceTimersByTimeAsync(200)
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(fetch.mock.calls[0]![0].signal.aborted).toBe(false)
+    store.$dispose()
+  })
+
   it('supports awaited server prefetch without starting immediate watches', async () => {
     const findAll = vi.fn().mockResolvedValue(['server item'])
     const pinia = createPinia()

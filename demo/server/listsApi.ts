@@ -58,6 +58,11 @@ export function createListsApi(): Plugin {
         }
 
         if (request.method === 'DELETE') {
+            if (url.pathname === '/api/demo/lists') {
+                lists.splice(0, lists.length)
+                send(200, { deleted: true })
+                return
+            }
             const match = /^\/api\/demo\/lists\/([1-9]\d*)$/.exec(url.pathname)
             const index = match ? lists.findIndex(list => list.id === Number(match[1])) : -1
             if (index < 0) {

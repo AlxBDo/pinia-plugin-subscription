@@ -165,9 +165,16 @@ reported and the resource's partially installed state and resources are cleaned 
 immediately and cancels any queued debounce for that mapping. Policies:
 
 - `latest`: abort earlier requests and discard their results, even if the
-  repository ignores the signal. This is the default for collection loading.
+  repository ignores the signal. This is the default for collection loading
+  and mappings targeted by periodic refresh.
 - `parallel`: run requests independently. This is the default for other mappings.
 - `skip-while-running`: reuse the pending request.
+
+The mapping targeted by `refresh.intervalMs` controls its concurrency, including
+when `refresh.mapping` names a different mapping. A mapping-level concurrency
+or configured default overrides the periodic `latest` default. Since concurrency
+belongs to a mapping, this policy also applies when that mapping is invoked by
+another trigger or manually.
 
 Do not use `latest` or debounce for writes unless the application explicitly
 accepts their consequences: aborting a request does not undo a server write.

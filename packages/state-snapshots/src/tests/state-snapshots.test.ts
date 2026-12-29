@@ -216,23 +216,96 @@ describe('StateSnapshots', () => {
         }))
     })
 
-    it('resets from a fresh clone and runs callbacks after restoration, even if one fails', () => {
+    it('runs callbacks before restoring from a fresh clone, even if one fails', () => {
         const context = createContext({ overrideReset: true })
         install(context)
         const log = vi.spyOn(console, 'error').mockImplementation(() => { })
-        const callback = vi.fn()
+        const callback = vi.fn((store, initialState) => {
+            expect(store.nested.value).toBe(9)
+            expect(initialState.nested.value).toBe(1)
+        })
         context.store.$onResetStore?.(() => { throw new Error('callback failed') })
         context.store.$onResetStore?.(callback)
 
         context.store.nested.value = 9
         context.store.$reset()
         expect(context.store.nested.value).toBe(1)
-        expect(callback).toHaveBeenCalledWith(context.store)
-        context.store.nested.value = 4
+        expect(callback).toHaveBeenCalledWith(context.store, expect.objectContaining({ nested: { value: 1 } }))
+        context.store.nested.value = 9
         context.store.$reset()
         expect(context.store.nested.value).toBe(1)
         expect(callback).toHaveBeenCalledTimes(2)
         expect(log).toHaveBeenCalled()
+    })
+
+    it('isolates initial state from mutations by other callbacks and the reset', () => {
+        const onReset = vi.fn((_store, initialState) => {
+            Reflect.set(initialState.nested, 'value', 99)
+        })
+        const context = createContext({ overrideReset: true, onReset })
+        install(context)
+        const callback = vi.fn((_store, initialState) => {
+            expect(initialState.nested.value).toBe(1)
+            Reflect.set(initialState.nested, 'value', 42)
+        })
+        context.store.$onResetStore?.(callback)
+        context.store.nested.value = 9
+
+        context.store.$reset()
+        expect(context.store.nested.value).toBe(1)
+        expect(onReset).toHaveBeenCalledWith(context.store, expect.objectContaining({ nested: { value: 99 } }))
+        expect(callback).toHaveBeenCalledOnce()
+        context.store.$reset()
+        expect(context.store.nested.value).toBe(1)
+    })
+
+    it('isolates mutable built-in values in callback snapshots', () => {
+        const context = createContext({ overrideReset: true })
+        context.store.$state.savedMap = new Map([['item', { value: 1 }]])
+        context.store.$state.savedDate = new Date('2020-01-01T00:00:00.000Z')
+        install(context)
+        const verify = vi.fn((_store, initialState) => {
+            expect(initialState.savedMap.get('item')).toEqual({ value: 1 })
+            expect(initialState.savedDate.getUTCFullYear()).toBe(2020)
+        })
+        context.store.$onResetStore?.((_store, initialState) => {
+            initialState.savedMap.set('item', { value: 99 })
+            initialState.savedDate.setUTCFullYear(2030)
+        })
+        context.store.$onResetStore?.(verify)
+
+        context.store.$reset()
+        expect(verify).toHaveBeenCalledOnce()
+        expect(context.store.$state.savedMap.get('item')).toEqual({ value: 1 })
+        expect(context.store.$state.savedDate.getUTCFullYear()).toBe(2020)
+    })
+
+    it('unsubscribes only the requested registration and tolerates repeated cleanup', () => {
+        const context = createContext({ overrideReset: true })
+        install(context)
+        const callback = vi.fn()
+        const unsubscribe = context.store.$onResetStore!(callback)
+        const unsubscribeOther = context.store.$onResetStore!(callback)
+        unsubscribe()
+        unsubscribe()
+        context.store.$reset()
+        expect(callback).toHaveBeenCalledOnce()
+        unsubscribeOther()
+        context.store.$reset()
+        expect(callback).toHaveBeenCalledOnce()
+    })
+
+    it('reports asynchronous callback failures without interrupting the reset', async () => {
+        const context = createContext({ overrideReset: true })
+        install(context)
+        const log = vi.spyOn(console, 'error').mockImplementation(() => { })
+        const error = new Error('async callback failed')
+        context.store.$onResetStore?.(async () => { throw error })
+        context.store.count = 5
+
+        context.store.$reset()
+        expect(context.store.count).toBe(0)
+        await vi.waitFor(() => expect(log).toHaveBeenCalledWith(expect.stringContaining('reset callbacks'), error))
     })
 
     it('keeps the original reset when capturing initial state fails', () => {
@@ -243,6 +316,7 @@ describe('StateSnapshots', () => {
         install(context)
 
         expect(context.store.$reset).toBe(original)
+        expect(context.store.$onResetStore).toBeUndefined()
         expect(log).toHaveBeenCalledWith(expect.stringContaining('Failed to capture initial reset state'), expect.any(Error))
     })
 })

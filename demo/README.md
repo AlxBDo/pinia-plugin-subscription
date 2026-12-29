@@ -11,7 +11,11 @@ Both modes resolve the subscription, resource, devtools and state-snapshots pack
 
 The local, git-ignored lists experiment uses `pinia-plugin-resource` to load its
 collection from `/api/demo/lists`; additions and deletions use the same API and
-reload the store. The API is a Vite middleware for SPA, SSR and preview. Its
+reload the store. In the lists component, reset also deletes all lists from the
+demo API through an explicitly registered reset callback; the operation affects
+every client of that server. Deletion errors are displayed in the component,
+and the local reset is not rolled back if deletion fails. The callback is
+unregistered when the component unmounts. The API is a Vite middleware for SPA, SSR and preview. Its
 seeded data is shared by clients of that server process, survives page reloads,
 and is lost when the server restarts. It is a demo only: it has no authentication
 or durable storage and must not be exposed as a real backend. SSR does not

@@ -2,7 +2,7 @@ import { StoreSubscriber } from 'pinia-plugin-subscription/helpers'
 import { PLUGIN_NAME } from '../utils/constants'
 import StateSnapshots from '../core/StateSnapshots'
 
-import type { PiniaPluginContext } from 'pinia'
+import type { PiniaPluginContext, StateTree } from 'pinia'
 import type { PluginOptions } from 'pinia-plugin-subscription/types'
 import type { StateRestoredStoreOptions, RollbackActionParams, ResetStoreCallback } from '../types/store'
 
@@ -45,8 +45,8 @@ declare module 'pinia-plugin-subscription/types' {
 }
 
 declare module 'pinia' {
-    interface PiniaCustomProperties {
+    interface PiniaCustomProperties<Id extends string, S extends StateTree, G, A> {
         $rollbackAfterFailure?: (params: RollbackActionParams, args?: any[]) => Promise<void>
-        $onResetStore?: (callback: ResetStoreCallback) => void
+        $onResetStore?: (callback: ResetStoreCallback<S>) => () => void
     }
 }

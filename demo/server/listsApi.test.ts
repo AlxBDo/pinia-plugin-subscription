@@ -70,6 +70,21 @@ describe('demo lists API', () => {
         expect((await fetch(`${endpoint}?page=0`)).status).toBe(400)
     })
 
+    it('checks origin and content type before clearing shared lists, and keeps IDs unique', async () => {
+        const headers = { 'Content-Type': 'application/json' }
+        expect((await fetch(endpoint, {
+            method: 'DELETE', headers: { ...headers, Origin: 'https://other.example' }
+        })).status).toBe(403)
+        expect((await (await fetch(endpoint)).json()).length).toBeGreaterThan(0)
+        expect((await fetch(endpoint, { method: 'DELETE' })).status).toBe(403)
+        expect((await fetch(endpoint, { method: 'DELETE', headers })).status).toBe(200)
+        expect(await (await fetch(endpoint)).json()).toEqual([])
+        const created = await fetch(endpoint, {
+            method: 'POST', headers, body: JSON.stringify({ name: 'New list', type: '0' })
+        })
+        expect(await created.json()).toEqual({ id: 5, name: 'New list', type: '0' })
+    })
+
     it('starts a new server with a fresh dataset', async () => {
         const freshServer = await createServer({
             configFile: false,
