@@ -256,6 +256,29 @@ describe('Store', () => {
             expect(result).toBeInstanceOf(CustomStore)
             expect(result?.getCustomValue?.()).toBe('custom')
         })
+
+        it('reports initialization and cleanup failures without returning a partial instance', () => {
+            const initError = new Error('init failed')
+            const cleanupError = new Error('cleanup failed')
+            const remainingCleanup = vi.fn()
+            const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+            class FailedStore extends EnhancedStore {
+                protected static override _requiredKeys = ['test']
+                protected override init(): void {
+                    this.onDispose(() => { throw cleanupError })
+                    this.onDispose(remainingCleanup)
+                    throw initError
+                }
+            }
+
+            const result = FailedStore.customizeStore(mockPiniaStore, { storeOptions: { test: true } })
+
+            expect(result).toBeUndefined()
+            expect(remainingCleanup).toHaveBeenCalledOnce()
+            expect(log).toHaveBeenNthCalledWith(1, initError)
+            expect(log).toHaveBeenNthCalledWith(2, cleanupError)
+            log.mockRestore()
+        })
     })
 
     describe('hydration hooks', () => {

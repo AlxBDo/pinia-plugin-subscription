@@ -15,6 +15,17 @@ describe('state snapshots type extensions', () => {
         expectTypeOf<PiniaCustomProperties['$rollbackAfterFailure']>()
             .toEqualTypeOf<((params: RollbackActionParams, args?: any[]) => Promise<void>) | undefined>()
         expectTypeOf<PiniaCustomProperties['$onResetStore']>()
-            .toEqualTypeOf<((callback: import('../types').ResetStoreCallback) => void) | undefined>()
+            .toEqualTypeOf<((callback: import('../types').ResetStoreCallback) => () => void) | undefined>()
+    })
+
+    it('provides a deeply readonly typed initial state to reset callbacks', () => {
+        type State = { nested: { items: string[] } }
+        type Properties = PiniaCustomProperties<'typed', State, object, object>
+        const subscribe = null as unknown as NonNullable<Properties['$onResetStore']>
+        subscribe((_store, initialState) => {
+            expectTypeOf(initialState.nested.items).toEqualTypeOf<readonly string[]>()
+            // @ts-expect-error reset snapshots are readonly
+            initialState.nested.items.push('item')
+        })
     })
 })

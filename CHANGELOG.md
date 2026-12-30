@@ -8,16 +8,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Publish request outcome events from `pinia-plugin-resource`; the demo lists experiment now writes through store actions and listens to these events.
+- Add a server-side, in-memory lists API to the demo and register the resource subscriber for the local lists experiment.
+- Add the `pinia-plugin-resource` workspace for repository-backed resources and collections.
 - Provide `createEventPublisher` to emit events for a source and optional store without a devtools dependency.
 - Allow applications to supply a shared events registry and register unscoped event observers before plugin execution.
 
 ### Changed
+- Refresh the demo's example selector and lists presentation, and explain the enhanced-store example.
 - **Breaking:** the core no longer accepts `tracerHandler` or supplies `createTracer`; diagnostics use the shared event registry. Replace protected `trace` / `traceError` with `emit(store, name, payload?)` / `reportError(store, name, error, payload?)`. See the devtools tracing migration guide.
 - **Breaking:** action events carry `actionId` and structured `operation` metadata instead of `groupId`. Trace group formatting and `traceGroups` move to devtools.
 - **Breaking:** rename `deferredTraceGroupTimeout` to `deferredOperationTimeout`; its default and timeout behavior are unchanged.
 - Nested subscriptions receive the same event registry as their parent.
 
 ### Fixed
+- Do not deliver a partially initialized `EnhancedStore`; report initialization failures and run only that instance's registered disposal callbacks.
 - Type class-based event subscription callbacks as `StoreEvent` instead of `any`.
 
 ## [1.0.1]

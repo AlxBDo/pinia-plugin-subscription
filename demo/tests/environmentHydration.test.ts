@@ -1,20 +1,20 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { renderDemo } from './entry-server'
-import { createDemoApp } from './app'
-import { useVisitorEnvironmentStore } from './stores/visitor-environment'
+import { renderDemo } from '../entry-server'
+import { createDemoApp } from '../app'
+import { useVisitorEnvironmentStore } from '../stores/visitor-environment'
 import {
     createBrowserVisitorSubscriber,
     createServerVisitorSubscriber
-} from './plugins/demoPluginEnvironmentHydration'
-import { parsePreferredLocale } from './utils/parsePreferredLocale'
-import { createEventsRegistry } from '../src/factories/events-registry'
+} from '../plugins/demoPluginEnvironmentHydration'
+import { parsePreferredLocale } from '../utils/parsePreferredLocale'
+import { createEventsRegistry } from '../../src/factories/events-registry'
 
 import type { PiniaPluginContext } from 'pinia'
-import type { VisitorBrowserData, VisitorServerData } from './types/plugin'
+import type { VisitorBrowserData, VisitorServerData } from '../types/plugin'
 
-vi.mock('./App.vue', async () => ({
-    default: (await import('./components/HydrationEnvironmentExample.vue')).default
+vi.mock('../App.vue', async () => ({
+    default: (await import('../components/HydrationEnvironmentExample.vue')).default
 }))
 vi.mock('pinia-plugin-extending-store', () => ({
     ExtendsPiniaStore: { name: 'unused-external-plugin', invoke: () => false }

@@ -1,4 +1,5 @@
-import type { Store } from "pinia"
+import type { StateTree, Store } from "pinia"
+import type { DeepReadonly } from "vue"
 import type { CreateStateSnapshotKeys } from "./plugin";
 
 
@@ -14,7 +15,8 @@ export interface ActionEventPayload extends Record<string, unknown> {
 
 export type RollbackAfterFailureParams = { [key: string]: CreateStateSnapshotKeys }
 
-export type ResetStoreCallback = (store?: Store) => void
+export type ResetStoreCallback<State extends StateTree = StateTree> =
+    (store: Store, initialState: DeepReadonly<State>) => void | Promise<void>
 
 export interface StateRestoredStoreOptions {
     /**

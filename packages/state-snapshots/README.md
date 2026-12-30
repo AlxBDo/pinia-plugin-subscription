@@ -65,16 +65,34 @@ app.mount('#app')
 This plugin uses [`pinia-plugin-subscription`](https://github.com/AlxBDo/pinia-plugin-subscription)
 to register its subscriber with Pinia.
 
+### Subscriber execution order
+
+`StateSnapshotsSubscriber` defaults to execution order `0`, before the
+subscription package's default order `9`. This makes `$onResetStore` available
+to later subscribers when reset wrapping is enabled, and registers automatic
+rollback event handlers early so they can capture state before later event
+handlers modify it. Subscribers with a lower order, equal-order subscribers
+registered first, and event observers registered earlier can still run first.
+The order can be overridden through the subscription package's execution options.
+
 ### Reset behavior
 
 The subscriber creates a per-store instance when `overrideReset` or
 `rollbackAfterFailure` is enabled, either globally on the subscriber or in the
 store options. For such a store, it installs a `$reset` wrapper when
 `overrideReset` is enabled or the store's `onReset` option is a function.
-The wrapper captures the initial state when the store is registered, then
-each call to `$reset()` patches the store with a fresh deep clone of that
-captured state. If capturing the initial state fails, the error is logged and
-the store's existing `$reset` method is left unchanged.
+The subscriber exposes `$onResetStore` during its initialization and captures
+the initial state once, at the end of the orchestrator's synchronous execution.
+This includes synchronous state additions by later subscribers. Each subsequent
+call to `$reset()` patches the store with a fresh deep clone of that state.
+Before capture, the existing `$reset` remains in effect and these callbacks do
+not run. If capture fails, the error is logged, the existing `$reset` remains
+unchanged, and the newly installed `$onResetStore` is removed.
+
+The end event does not wait for deferred subscribers, asynchronous hydration,
+other Pinia plugins, or later state changes. Their changes are not guaranteed
+to be included in the reset state. Do not defer `StateSnapshotsSubscriber`
+itself: it must be initialized before the end event to capture the reset state.
 
 Reset options:
 
@@ -82,7 +100,7 @@ Reset options:
 | --- | --- | --- |
 | `overrideReset` | `StateSnapshotsSubscriber` | Set to `true` to enable reset wrapping for every store registered with this subscriber. |
 | `overrideReset` | Store options | Set to `true` to enable reset wrapping for one store. |
-| `onReset` | Store options | Callback invoked after a wrapped reset restores the state. If the subscriber is enabled for the store through `rollbackAfterFailure`, it also enables reset wrapping. |
+| `onReset` | Store options | Callback invoked before a wrapped reset restores the state. If the subscriber is enabled for the store through `rollbackAfterFailure`, it also enables reset wrapping. |
 
 Reset wrapping is opt-in. `onReset` alone does not activate the subscriber:
 at least one `overrideReset` or `rollbackAfterFailure` setting must also be
@@ -92,11 +110,16 @@ enabled. If `rollbackAfterFailure` is enabled without `overrideReset` or an
 #### Reset callback examples
 
 When reset wrapping is enabled, stores expose `$onResetStore(callback)`.
-Register callbacks after obtaining the store; they run after a wrapped
-`$reset()` restores the initial state and receive the store:
+Register callbacks after obtaining the store. They run before `$reset()`
+patches the store and receive the current store and a deeply readonly clone
+of the state captured during initialization. Each callback receives its own
+clone, so mutations at runtime cannot change the reset or another callback's
+snapshot. The readonly type is a TypeScript constraint, not runtime freezing.
+Mutable built-ins such as `Date` can still expose mutating methods even through
+Vue's `DeepReadonly`; isolation prevents those mutations from affecting reset.
 
 ```ts
-import { ref } from 'vue'
+import { onUnmounted, ref } from 'vue'
 
 export const useCounterStore = defineAStore(
   'counter',
@@ -109,10 +132,12 @@ export const useCounterStore = defineAStore(
   },
 )
 
+// In a component setup:
 const counterStore = useCounterStore()
-counterStore.$onResetStore?.((store) => {
-  console.log('Counter store was reset', store)
+const unsubscribe = counterStore.$onResetStore?.((store, initialState) => {
+  console.log('Resetting', store.count, 'to', initialState.count)
 })
+onUnmounted(() => unsubscribe?.())
 ```
 
 Alternatively, provide an `onReset` callback in the store options. For example,
@@ -124,14 +149,21 @@ const useCounterStore = defineAStore('counter', () => {
   return { count }
 }, {
   rollbackAfterFailure: true,
-  onReset: (store) => console.log('Counter store was reset', store),
+  onReset: (store, initialState) => console.log('Resetting', store, initialState),
 })
 ```
 
-Both `onReset` and callbacks registered with `$onResetStore()` run after state
-restoration. Registered callbacks are kept per store and may be registered
-more than once. None of these callbacks run through this plugin unless its
-`$reset` wrapper was installed.
+Both `onReset` and callbacks registered with `$onResetStore()` run before state
+restoration. Each registration returns an idempotent unsubscribe function;
+remove component subscriptions on unmount. Registrations are per store and the
+same callback may be registered more than once. None of these callbacks run
+through this plugin unless its `$reset` wrapper was installed.
+
+Asynchronous callbacks are not awaited by `$reset()`, which remains synchronous.
+Thrown errors and rejected promises are logged; callers cannot await or catch
+callback failures through `$reset()`. Use an explicit asynchronous action when
+the caller must wait for a remote operation. Capture values from the current
+store before the first `await` if the callback needs the pre-reset state.
 
 ### Automatic action rollback
 
@@ -151,6 +183,8 @@ snapshot is restored and the action's original error is propagated. Nested and
 overlapping calls are tracked independently. A rollback restores the state as
 it was when that invocation began; it does not merge changes made by other
 actions while it was pending.
+Automatic rollback only observes actions after the orchestrator installs its
+action hook; actions invoked during subscriber initialization are not covered.
 
 ### Manual rollback
 

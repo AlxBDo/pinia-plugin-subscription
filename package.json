@@ -1,6 +1,6 @@
 {
   "name": "pinia-plugin-subscription",
-  "version": "1.0.2-beta.0",
+  "version": "1.0.2-beta.1",
   "description": "Pinia plugin for Vue.js that helps building Pinia plugins by centralizing subscriber registration and providing a Store base class for store helpers.",
   "type": "module",
   "sideEffects": false,
@@ -71,9 +71,9 @@
     "dev:library": "vite",
     "test": "vitest",
     "coverage": "vitest run --coverage",
-    "build": "vitest run && npm run build:library && npm run build -w pinia-plugin-subscription-devtools && npm run build -w pinia-plugin-state-snapshots",
+    "build": "vitest run && npm run build:library && npm run build -w pinia-plugin-subscription-devtools && npm run build -w pinia-plugin-state-snapshots && npm run build -w pinia-plugin-repository-store",
     "build:library": "vite build && tsc --emitDeclarationOnly --outDir dist && node scripts/check-dist-leaks.mjs . && node scripts/measure-bundle.mjs",
-    "check:leaks": "node scripts/check-dist-leaks.mjs . && node scripts/check-dist-leaks.mjs packages/devtools",
+    "check:leaks": "node scripts/check-dist-leaks.mjs . && node scripts/check-dist-leaks.mjs packages/devtools && node scripts/check-dist-leaks.mjs packages/resource",
     "bundle:check": "vite build --config vite.config.ts && node scripts/measure-bundle.mjs",
     "build:demo": "vite --config vite.demo.config.ts build",
     "preview": "vite preview --config vite.demo.config.ts"
@@ -97,7 +97,7 @@
     "@vue/tsconfig": "^0.8.1",
     "jsdom": "^30.1.3",
     "pinia": "^3.0.2",
-    "pinia-plugin-extending-store": "^0.1.7",
+    "pinia-plugin-extending-store": "^0.2.0-beta.0",
     "typescript": "~5.9.3",
     "vite": "^7.2.4",
     "vitest": "^4.0.15",

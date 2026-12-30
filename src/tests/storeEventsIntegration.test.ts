@@ -100,6 +100,68 @@ describe('Store event subscriptions', () => {
         expect(hooks).toEqual(['dispose-hooks', 'dispose-hooks'])
     })
 
+    it('cleans only a failed instance and continues delivering other subscribers', () => {
+        const pinia = createPinia()
+        const store = defineStore('failed-init', { actions: { run() {} } })(pinia)
+        const eventsRegistry = createEventsRegistry()
+        const healthyEvents = vi.fn()
+        const failedEvents = vi.fn()
+        const healthyCleanup = vi.fn()
+        const failedCleanup = vi.fn()
+        const laterInvoke = vi.fn().mockReturnValue(true)
+        const error = new Error('initialization failed')
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+        class HealthyStore extends EnhancedStore {
+            protected static override _requiredKeysValidation: false = false
+            protected override init(): void {
+                this.addEventSubscription(STORE.ACTION_BEFORE, healthyEvents)
+                this.onDispose(healthyCleanup)
+            }
+        }
+        class FailedStore extends EnhancedStore {
+            protected static override _requiredKeysValidation: false = false
+            protected override init(): void {
+                this.addEventSubscription(STORE.ACTION_BEFORE, failedEvents)
+                this.onDispose(failedCleanup)
+                throw error
+            }
+        }
+        class HealthySubscriber extends StoreSubscriber<HealthyStore> {
+            protected _name = 'healthy'
+            constructor() { super(HealthyStore) }
+        }
+        class FailedSubscriber extends StoreSubscriber<FailedStore> {
+            protected _name = 'failed'
+            constructor() { super(FailedStore) }
+            override hydrate = vi.fn()
+        }
+        const healthy = new HealthySubscriber()
+        const failed = new FailedSubscriber()
+        const plugin = new PluginOrchestrator([
+            healthy,
+            failed,
+            { name: 'later', invoke: laterInvoke },
+        ], { eventsRegistry })
+
+        plugin.plugin({ app: createApp({}), pinia, store, options: { actions: {}, storeOptions: {} } })
+        expect(failed.getStoreInstance(store)).toBeUndefined()
+        expect(healthy.getStoreInstance(store)).toBeDefined()
+        expect(failed.hydrate).not.toHaveBeenCalled()
+        expect(laterInvoke).toHaveBeenCalledOnce()
+        expect(log).toHaveBeenCalledWith(error)
+        expect(failedCleanup).toHaveBeenCalledOnce()
+        expect(healthyCleanup).not.toHaveBeenCalled()
+
+        store.run()
+        expect(healthyEvents).toHaveBeenCalledOnce()
+        expect(failedEvents).not.toHaveBeenCalled()
+        store.$dispose()
+        expect(healthyCleanup).toHaveBeenCalledOnce()
+        expect(failedCleanup).toHaveBeenCalledOnce()
+        log.mockRestore()
+    })
+
     it('isolates events and disposal for store instances with the same id', () => {
         const useStore = defineStore('shared-id', {
             actions: { run() { return 42 } }

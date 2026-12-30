@@ -2,6 +2,7 @@ import {
     getActionStoreKey,
     hasDeniedFirstChar,
     EnhancedStore,
+    PLUGIN_EVENTS,
     STORE_EVENTS
 } from 'pinia-plugin-subscription/helpers'
 import { createStateSnapshot, restoreStateSnapshot } from "../factories/state-snapshot"
@@ -11,7 +12,7 @@ import type { StateTree, Store as PiniaStore, PiniaPluginContext } from 'pinia'
 import type { } from 'pinia-plugin-subscription'
 import type { AnyObject, StoreEvent } from 'pinia-plugin-subscription/types'
 import type { CreateStateSnapshotKeys, StateSnapshot } from '../types/plugin'
-import type { ActionEventPayload, RollbackActionParams } from '../types/store'
+import type { ActionEventPayload, ResetStoreCallback, RollbackActionParams } from '../types/store'
 
 function isActionEventPayload(payload: unknown): payload is ActionEventPayload {
     return !!payload && typeof payload === 'object' && !Array.isArray(payload)
@@ -40,12 +41,14 @@ export default class StateSnapshots extends EnhancedStore {
     protected static _requiredKeysValidation: 'some' = 'some'
     private _rollbackSnapshotsParams: Map<string, unknown> = new Map()
     private _stateSnapshots: Map<symbol, { store: PiniaStore, snapshot: StateSnapshot }> = new Map()
+    private readonly resetCallbacks = new Set<{ callback: ResetStoreCallback }>()
 
 
     private addOnResetStoreSubscriptionCollector(store: PiniaPluginContext['store']) {
-        store._resetStoreCallbacks = store?._resetStoreCallbacks || []
-        store.$onResetStore = (callback: (store?: PiniaPluginContext['store']) => void) => {
-            store._resetStoreCallbacks.push(callback)
+        store.$onResetStore = (callback: ResetStoreCallback) => {
+            const subscription = { callback }
+            this.resetCallbacks.add(subscription)
+            return () => { this.resetCallbacks.delete(subscription) }
         }
     }
 
@@ -140,30 +143,72 @@ export default class StateSnapshots extends EnhancedStore {
         super.init()
 
         const store = this.store as PiniaPluginContext['store']
-        if (this.options?.rollbackAfterFailure) {
-            if (typeof this.options.rollbackAfterFailure === 'object') {
-                Object.keys(this.options?.rollbackAfterFailure).forEach(key => {
-                    this._rollbackSnapshotsParams.set(key, (this.options.rollbackAfterFailure as Record<string, CreateStateSnapshotKeys>)[key])
+        this.initializeRollback(store)
+        this.initializeReset(store)
+        this.onDispose(() => this.cleanup())
+        this._isInitialized = true
+    }
+
+    private initializeRollback(store: PiniaPluginContext['store']): void {
+        const rollbackAfterFailure = this.options?.rollbackAfterFailure
+        if (rollbackAfterFailure) {
+            if (typeof rollbackAfterFailure === 'object') {
+                Object.keys(rollbackAfterFailure).forEach(key => {
+                    this._rollbackSnapshotsParams.set(key, rollbackAfterFailure[key])
                 })
             }
             this.addRollbackStoreEventsSubscriber(store)
         }
         this.addRollbackAction(store)
+    }
 
-        const hasOnResetCallback = typeof this.options.onReset === 'function'
-        if (this.options.overrideReset || hasOnResetCallback) {
-            this.addOnResetStoreSubscriptionCollector(store)
-            if (hasOnResetCallback) {
-                store._resetStoreCallbacks.push(() => this.options.onReset?.(store))
-            }
-            this.rewriteResetStore(store, store.$state)
+    private initializeReset(store: PiniaPluginContext['store']): void {
+        const onReset = this.options.onReset
+        if (!this.options.overrideReset && typeof onReset !== 'function') return
+
+        const previousOnResetStore = store.$onResetStore
+        this.addOnResetStoreSubscriptionCollector(store)
+        const installedOnResetStore = store.$onResetStore
+        if (typeof onReset === 'function') {
+            this.resetCallbacks.add({ callback: onReset })
         }
-        this.onDispose(() => {
-            this._isInitialized = false
-            this._rollbackSnapshotsParams.clear()
-            this._stateSnapshots.clear()
+        this.registerResetFinalization(store, previousOnResetStore, installedOnResetStore)
+    }
+
+    private registerResetFinalization(
+        store: PiniaPluginContext['store'],
+        previousOnResetStore: PiniaPluginContext['store']['$onResetStore'],
+        installedOnResetStore: PiniaPluginContext['store']['$onResetStore']
+    ): void {
+        let finalized = false
+        this.addEventSubscription(PLUGIN_EVENTS.EXECUTION.END, () => {
+            if (finalized) return
+            finalized = true
+            if (!this.rewriteResetStore(store, store.$state)) {
+                this.handleResetCaptureFailure(store, previousOnResetStore, installedOnResetStore)
+            }
         })
-        this._isInitialized = true
+    }
+
+    private handleResetCaptureFailure(
+        store: PiniaPluginContext['store'],
+        previousOnResetStore: PiniaPluginContext['store']['$onResetStore'],
+        installedOnResetStore: PiniaPluginContext['store']['$onResetStore']
+    ): void {
+        this.resetCallbacks.clear()
+        if (store.$onResetStore !== installedOnResetStore) return
+        if (previousOnResetStore) {
+            store.$onResetStore = previousOnResetStore
+        } else {
+            delete store.$onResetStore
+        }
+    }
+
+    private cleanup(): void {
+        this._isInitialized = false
+        this._rollbackSnapshotsParams.clear()
+        this._stateSnapshots.clear()
+        this.resetCallbacks.clear()
     }
 
     private patchStore(snapshotKey: symbol, store: PiniaStore): void {
@@ -191,7 +236,7 @@ export default class StateSnapshots extends EnhancedStore {
     private rewriteResetStore(
         store: PiniaPluginContext['store'],
         initState: StateTree
-    ): void {
+    ): boolean {
         let callId = 0
         let callErrorId = 1000
         let safeState: StateTree
@@ -203,37 +248,38 @@ export default class StateSnapshots extends EnhancedStore {
                 `Failed to capture initial reset state for store '${store.$id}'; the store's existing reset method was preserved.`,
                 error
             )
-            return
+            return false
         }
 
         store.$reset = () => {
             const state = deepClone(safeState)
+            if (this.resetCallbacks.size > 0) {
+                this.emit(store, 'debug:statesnapshots:store:$reset:execute:callbacks', () => ({
+                    callbacks: this.resetCallbacks.size,
+                    operation: { kind: 'store:reset', sequence: ++callId }
+                }))
+                const reportCallbackError = (error: unknown) => {
+                    this.reportError(store, 'debug:statesnapshots:store:reset:rewrite:callback:error', error, () => ({
+                        operation: { kind: 'store:reset', sequence: ++callErrorId }
+                    }))
+                    console.error(`Error occurred while executing reset callbacks for store '${store.$id}':`, error)
+                }
+                for (const { callback } of [...this.resetCallbacks]) {
+                    try {
+                        const result = callback(store, deepClone(safeState))
+                        if (result) void result.catch(reportCallbackError)
+                    } catch (error) {
+                        reportCallbackError(error)
+                    }
+                }
+            }
             store.$patch(state)
             this.emit(store, 'debug:statesnapshots:store:$reset:store:patched', () => ({
                 state,
                 operation: { kind: 'store:reset', sequence: ++callId }
             }))
-            if (Array.isArray(store._resetStoreCallbacks) && store._resetStoreCallbacks.length > 0) {
-                this.emit(store, 'debug:statesnapshots:store:$reset:execute:callbacks', () => ({
-                    callbacks: store._resetStoreCallbacks.length,
-                    operation: { kind: 'store:reset', sequence: ++callId }
-                }))
-                store._resetStoreCallbacks.forEach(
-                    callback => {
-                        try {
-                            if (typeof callback === 'function') {
-                                callback(store)
-                            }
-                        } catch (error) {
-                            this.reportError(store, 'debug:statesnapshots:store:reset:rewrite:callback:error', error, () => ({
-                                operation: { kind: 'store:reset', sequence: ++callErrorId }
-                            }))
-                            console.error(`Error occurred while executing reset callbacks for store '${store.$id}':`, error)
-                        }
-                    }
-                )
-            }
         }
+        return true
     }
 
     /**

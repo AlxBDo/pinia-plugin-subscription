@@ -23,14 +23,17 @@ const pluginName = 'pinia-plugin-subscription'
     &>div {
         display: flex;
         align-items: center;
+        min-width: 0;
 
         div {
+            min-width: 0;
             text-align: left;
         }
     }
 
     h1 {
         margin-bottom: 0;
+        overflow-wrap: anywhere;
     }
 
     h1,
