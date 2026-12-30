@@ -12,7 +12,7 @@ export default defineConfig({
   // Resolve the package to its sources: no build required, hot reload on src/ changes
   resolve: {
     alias: [
-      { find: /^pinia-plugin-resource$/, replacement: resolve(__dirname, 'packages/resource/src/index.ts') },
+      { find: /^pinia-plugin-repository-store$/, replacement: resolve(__dirname, 'packages/resource/src/index.ts') },
       { find: /^pinia-plugin-subscription-devtools$/, replacement: resolve(__dirname, 'packages/devtools/src/index.ts') },
       { find: /^pinia-plugin-state-snapshots$/, replacement: resolve(__dirname, 'packages/state-snapshots/src/index.ts') },
       { find: /^pinia-plugin-subscription\/helpers$/, replacement: resolve(__dirname, 'src/lib/helpers.ts') },

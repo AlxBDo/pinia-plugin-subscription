@@ -1,7 +1,7 @@
 import { defineAStore } from "pinia-plugin-subscription"
 import { createParentStore } from "pinia-plugin-extending-store"
 import { useCollectionStore } from "pinia-plugin-extending-store/stores"
-import { defineResourceMapping } from 'pinia-plugin-resource'
+import { defineResourceMapping } from 'pinia-plugin-repository-store'
 
 import type { StoreGeneric } from 'pinia'
 import type { CollectionStoreMethods, SearchCollectionCriteria } from "pinia-plugin-extending-store/types"

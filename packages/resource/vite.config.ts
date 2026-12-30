@@ -10,7 +10,7 @@ export default defineConfig({
     lib: {
       entry: resolve(root, 'src/index.ts'),
       formats: ['es'],
-      fileName: () => 'pinia-plugin-resource.js',
+      fileName: () => 'pinia-plugin-repository-store.js',
     },
     rollupOptions: {
       external: ['pinia', 'vue', /^pinia-plugin-subscription(\/.*)?$/],

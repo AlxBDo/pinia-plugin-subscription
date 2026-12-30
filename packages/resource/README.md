@@ -1,20 +1,20 @@
-# pinia-plugin-resource
+# pinia-plugin-repository-store
 
-`pinia-plugin-resource` connects Pinia stores to application-supplied repositories.
+`pinia-plugin-repository-store` connects Pinia stores to application-supplied repositories.
 It is a subscriber for `pinia-plugin-subscription`; repositories are ordinary
 objects and need not depend on Pinia or HTTP.
 
 ## Installation
 
 ```bash
-npm install pinia vue pinia-plugin-subscription pinia-plugin-resource
+npm install pinia vue pinia-plugin-subscription pinia-plugin-repository-store
 ```
 
 ```ts
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import { createPlugin } from 'pinia-plugin-subscription'
-import { createResourceSubscriber } from 'pinia-plugin-resource'
+import { createResourceSubscriber } from 'pinia-plugin-repository-store'
 import App from './App.vue'
 
 const pinia = createPinia()
@@ -29,7 +29,7 @@ request. Do not share request-specific repositories between users.
 
 ```ts
 import { defineAStore } from 'pinia-plugin-subscription'
-import type { ResourceCollectionState } from 'pinia-plugin-resource'
+import type { ResourceCollectionState } from 'pinia-plugin-repository-store'
 
 interface Property {
   id: number
@@ -210,7 +210,7 @@ Subscribe through the resource controller. The callback receives a typed
 have the same id:
 
 ```ts
-import { RESOURCE_EVENTS } from 'pinia-plugin-resource'
+import { RESOURCE_EVENTS } from 'pinia-plugin-repository-store'
 
 // In a component's setup
 const unsubscribe = store.$resource?.onEvent(event => {

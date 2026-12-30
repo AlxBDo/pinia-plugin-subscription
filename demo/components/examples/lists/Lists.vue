@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { RESOURCE_EVENTS } from 'pinia-plugin-resource'
-import type { ResourceEvent } from 'pinia-plugin-resource'
+import { RESOURCE_EVENTS } from 'pinia-plugin-repository-store'
+import type { ResourceEvent } from 'pinia-plugin-repository-store'
 import { useListsStore } from '../../../stores/lists'
 
 import AddList from './demo/AddList.vue'
@@ -85,7 +85,7 @@ onUnmounted(() => {
 
         <p>
             This Pinia store combines <code>pinia-plugin-extending-store</code> and
-            <code>pinia-plugin-resource</code>. It inherits collection state and methods from
+            <code>pinia-plugin-repository-store</code>. It inherits collection state and methods from
             <code>useCollectionStore</code>, while resource mappings load and update data through a
             server-side in-memory API.
         </p>

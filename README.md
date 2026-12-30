@@ -45,7 +45,7 @@ with `createPlugin()` to use their features:
 
 - **[pinia-plugin-subscription-devtools](packages/devtools/README.md):** structured tracing with filtered listeners, a per-store journal, payload redaction and an in-page panel.
 - **[pinia-plugin-state-snapshots](packages/state-snapshots/README.md):** opt-in `$reset` wrapping and reset callbacks, plus state rollback when configured actions fail.
-- **[pinia-plugin-resource](packages/resource/README.md):** repository-backed resources with collection criteria, configurable mappings and request lifecycle management.
+- **[pinia-plugin-repository-store](packages/resource/README.md):** repository-backed resources with collection criteria, configurable mappings and request lifecycle management.
 - **[pinia-plugin-extending-store](https://github.com/AlxBDo/extending-pinia-store):** compose state, getters and actions from parent stores into a child store.
 - **[pinia-plugin-persist-state](https://github.com/AlxBDo/pinia-plugin-persist-state):** persist store state to browser storage or IndexedDB, with optional encryption.
 - **[pinia-plugin-action-flow](https://github.com/AlxBDo/pinia-plugin-action-flow):** define before/after flows around store actions, including validation and side effects.

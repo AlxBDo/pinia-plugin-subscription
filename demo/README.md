@@ -12,7 +12,7 @@ Both modes resolve the subscription, resource, devtools and state-snapshots pack
 Use the example selector to switch between rollback, enhanced-store, hydration,
 and lists demonstrations. The selector uses buttons and indicates the active example.
 
-The local, git-ignored lists experiment uses `pinia-plugin-resource` to load its
+The local, git-ignored lists experiment uses `pinia-plugin-repository-store` to load its
 collection from `/api/demo/lists`; additions and deletions are store actions
 mapped to the repository, which reload the store once they succeed. The
 component listens to the resource events through the events registry provided by

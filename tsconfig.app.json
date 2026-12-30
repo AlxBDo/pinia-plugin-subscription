@@ -4,7 +4,7 @@
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo",
     "types": ["vite/client", "node"],
     "paths": {
-      "pinia-plugin-resource": ["./packages/resource/src/index.ts"],
+      "pinia-plugin-repository-store": ["./packages/resource/src/index.ts"],
       "pinia-plugin-subscription-devtools": ["./packages/devtools/src/index.ts"],
       "pinia-plugin-state-snapshots": ["./packages/state-snapshots/src/index.ts"],
       "pinia-plugin-subscription/helpers": ["./src/lib/helpers.ts"],

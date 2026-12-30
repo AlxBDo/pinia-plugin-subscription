@@ -7,7 +7,7 @@ import type { ResolvedResourceStoreOptions } from '../types/internal'
 import { ResourceStore } from '../store/ResourceStore'
 
 class ResourceSubscriber extends StoreSubscriber<ResourceStore> {
-  protected _name = 'pinia-plugin-resource'
+  protected _name = 'pinia-plugin-repository-store'
 
   constructor(private readonly resourceOptions: ResourceSubscriberOptions) {
     super(ResourceStore)

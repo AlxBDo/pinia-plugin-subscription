@@ -1,5 +1,5 @@
 {
-  "name": "pinia-plugin-resource",
+  "name": "pinia-plugin-repository-store",
   "version": "0.1.0-beta.0",
   "description": "Repository-backed resources for Pinia stores",
   "type": "module",
@@ -13,10 +13,10 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/pinia-plugin-resource.js"
+      "import": "./dist/pinia-plugin-repository-store.js"
     }
   },
-  "main": "./dist/pinia-plugin-resource.js",
+  "main": "./dist/pinia-plugin-repository-store.js",
   "types": "./dist/index.d.ts",
   "files": ["dist", "LICENSE", "CHANGELOG.md"],
   "engines": { "node": ">=18" },
