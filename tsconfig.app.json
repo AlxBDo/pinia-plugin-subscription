@@ -3,6 +3,14 @@
   "compilerOptions": {
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo",
     "types": ["vite/client", "node"],
+    "paths": {
+      "pinia-plugin-resource": ["./packages/resource/src/index.ts"],
+      "pinia-plugin-subscription-devtools": ["./packages/devtools/src/index.ts"],
+      "pinia-plugin-state-snapshots": ["./packages/state-snapshots/src/index.ts"],
+      "pinia-plugin-subscription/helpers": ["./src/lib/helpers.ts"],
+      "pinia-plugin-subscription/types": ["./src/types/index.ts"],
+      "pinia-plugin-subscription": ["./src/lib/main.ts"]
+    },
 
     /* Linting */
     "strict": true,

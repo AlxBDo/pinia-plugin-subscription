@@ -65,16 +65,34 @@ app.mount('#app')
 This plugin uses [`pinia-plugin-subscription`](https://github.com/AlxBDo/pinia-plugin-subscription)
 to register its subscriber with Pinia.
 
+### Subscriber execution order
+
+`StateSnapshotsSubscriber` defaults to execution order `0`, before the
+subscription package's default order `9`. This makes `$onResetStore` available
+to later subscribers when reset wrapping is enabled, and registers automatic
+rollback event handlers early so they can capture state before later event
+handlers modify it. Subscribers with a lower order, equal-order subscribers
+registered first, and event observers registered earlier can still run first.
+The order can be overridden through the subscription package's execution options.
+
 ### Reset behavior
 
 The subscriber creates a per-store instance when `overrideReset` or
 `rollbackAfterFailure` is enabled, either globally on the subscriber or in the
 store options. For such a store, it installs a `$reset` wrapper when
 `overrideReset` is enabled or the store's `onReset` option is a function.
-The wrapper captures the initial state when the store is registered, then
-each call to `$reset()` patches the store with a fresh deep clone of that
-captured state. If capturing the initial state fails, the error is logged and
-the store's existing `$reset` method is left unchanged.
+The subscriber exposes `$onResetStore` during its initialization and captures
+the initial state once, at the end of the orchestrator's synchronous execution.
+This includes synchronous state additions by later subscribers. Each subsequent
+call to `$reset()` patches the store with a fresh deep clone of that state.
+Before capture, the existing `$reset` remains in effect and these callbacks do
+not run. If capture fails, the error is logged, the existing `$reset` remains
+unchanged, and the newly installed `$onResetStore` is removed.
+
+The end event does not wait for deferred subscribers, asynchronous hydration,
+other Pinia plugins, or later state changes. Their changes are not guaranteed
+to be included in the reset state. Do not defer `StateSnapshotsSubscriber`
+itself: it must be initialized before the end event to capture the reset state.
 
 Reset options:
 
@@ -165,6 +183,8 @@ snapshot is restored and the action's original error is propagated. Nested and
 overlapping calls are tracked independently. A rollback restores the state as
 it was when that invocation began; it does not merge changes made by other
 actions while it was pending.
+Automatic rollback only observes actions after the orchestrator installs its
+action hook; actions invoked during subscriber initialization are not covered.
 
 ### Manual rollback
 

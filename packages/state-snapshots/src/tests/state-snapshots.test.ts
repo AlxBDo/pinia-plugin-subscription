@@ -1,5 +1,5 @@
 import { createPinia, defineStore } from 'pinia'
-import { createEventPublisher, createEventsRegistry, PluginOrchestrator, STORE_EVENTS } from 'pinia-plugin-subscription/helpers'
+import { createEventPublisher, createEventsRegistry, EnhancedStore, PluginOrchestrator, StoreSubscriber, STORE_EVENTS } from 'pinia-plugin-subscription/helpers'
 import { createApp } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import StateSnapshots from '../core/StateSnapshots'
@@ -36,6 +36,103 @@ function install(context: PiniaPluginContext, subscriber = new StateSnapshotsSub
 afterEach(() => vi.restoreAllMocks())
 
 describe('StateSnapshotsSubscriberClass', () => {
+    it('exposes reset subscriptions early and captures later synchronous state only once', () => {
+        const context = createContext({ overrideReset: true })
+        const originalReset = context.store.$reset
+        const callback = vi.fn()
+        const laterSubscriber = {
+            name: 'later',
+            invoke: ({ store }: PiniaPluginContext) => {
+                expect(store.$reset).toBe(originalReset)
+                expect(store.$onResetStore).toBeTypeOf('function')
+                store.$onResetStore!(callback)
+                store.count = 8
+                store.$reset()
+                expect(store.count).toBe(0)
+                expect(callback).not.toHaveBeenCalled()
+                store.count = 5
+                store.$state.added = 'initial'
+                return true
+            }
+        }
+        const plugin = new PluginOrchestrator([laterSubscriber, new StateSnapshotsSubscriberClass()])
+        plugin.plugin(context)
+
+        context.store.count = 10
+        context.store.$state.added = 'changed'
+        plugin.plugin(context)
+        context.store.$reset()
+        expect(context.store.count).toBe(5)
+        expect(context.store.$state.added).toBe('initial')
+        expect(callback).toHaveBeenCalledOnce()
+        context.store.$dispose()
+    })
+
+    it('captures automatic rollback before later action event handlers mutate state', () => {
+        const context = createContext({ rollbackAfterFailure: { update: ['count'] } })
+        class MutatingStore extends EnhancedStore {
+            protected static override _requiredKeysValidation: false = false
+            protected override init(): void {
+                this.addEventSubscription(STORE_EVENTS.ACTION_BEFORE, () => { this.state.count = 12 })
+            }
+        }
+        class MutatingSubscriber extends StoreSubscriber<MutatingStore> {
+            protected _name = 'mutating-subscriber'
+            constructor() { super(MutatingStore) }
+        }
+        new PluginOrchestrator([new MutatingSubscriber(), new StateSnapshotsSubscriberClass()]).plugin(context)
+
+        expect(() => context.store.update(3, true)).toThrow('action failed')
+        expect(context.store.count).toBe(0)
+        context.store.$dispose()
+    })
+
+    it('does not include later deferred subscriber changes in the reset state', () => {
+        const context = createContext({ overrideReset: true })
+        const scheduled: (() => void)[] = []
+        const deferredSubscriber = {
+            name: 'deferred',
+            execution: { hydration: 'defer' as const },
+            hydrationScheduler: (run: () => void) => { scheduled.push(run) },
+            invoke: ({ store }: PiniaPluginContext) => {
+                store.count = 5
+                return true
+            }
+        }
+        new PluginOrchestrator(
+            [deferredSubscriber, new StateSnapshotsSubscriberClass()],
+            { runtimeEnvironment: 'client' }
+        ).plugin(context)
+        expect(scheduled).toHaveLength(1)
+        scheduled[0]!()
+        expect(context.store.count).toBe(5)
+        context.store.$reset()
+        expect(context.store.count).toBe(0)
+        context.store.$dispose()
+    })
+
+    it('removes the early collector if the final snapshot cannot be captured', () => {
+        const context = createContext({ overrideReset: true })
+        const originalReset = context.store.$reset
+        const callback = vi.fn()
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+        const laterSubscriber = {
+            name: 'later',
+            invoke: ({ store }: PiniaPluginContext) => {
+                store.$onResetStore!(callback)
+                store.$state.unsupported = () => {}
+                return true
+            }
+        }
+        new PluginOrchestrator([laterSubscriber, new StateSnapshotsSubscriberClass()]).plugin(context)
+
+        expect(context.store.$reset).toBe(originalReset)
+        expect(context.store.$onResetStore).toBeUndefined()
+        expect(callback).not.toHaveBeenCalled()
+        expect(log).toHaveBeenCalledWith(expect.stringContaining('Failed to capture initial reset state'), expect.any(Error))
+        context.store.$dispose()
+    })
+
     it('does not install a wrapper when no snapshot option is enabled', () => {
         const context = createContext()
         const reset = context.store.$reset

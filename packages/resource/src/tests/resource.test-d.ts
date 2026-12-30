@@ -1,7 +1,8 @@
 import { describe, expectTypeOf, it } from 'vitest'
 import { defineAStore } from 'pinia-plugin-subscription'
 import { defineResourceMapping } from '../mapping'
-import type { ResourceCollectionState, ResourceStoreOptions } from '../types'
+import { RESOURCE_EVENTS } from '../events'
+import type { ResourceCollectionState, ResourceController, ResourceEventPayload, ResourceStoreOptions } from '../types'
 import type {} from '../index'
 import type { StoreGeneric } from 'pinia'
 
@@ -35,6 +36,13 @@ interface PropertiesState extends ResourceCollectionState<PropertyFilters, Prope
 type PropertiesStore = Record<never, never>
 
 describe('resource mapping types', () => {
+  it('types resource event callbacks and their unsubscribe function', () => {
+    type Event = Parameters<Parameters<ResourceController['onEvent']>[0]>[0]
+    expectTypeOf<Event['name']>().toEqualTypeOf<typeof RESOURCE_EVENTS[keyof typeof RESOURCE_EVENTS]>()
+    expectTypeOf<Event['payload']>().toEqualTypeOf<ResourceEventPayload>()
+    expectTypeOf<ReturnType<ResourceController['onEvent']>>().toEqualTypeOf<() => void>()
+  })
+
   it('exposes collection state from the store definition without consumer casts', () => {
     const repository = {
       async findAll(

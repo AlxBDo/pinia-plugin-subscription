@@ -129,8 +129,9 @@ The package serves two audiences:
 A runnable example lives in [`demo/`](demo/) (`npm run dev` for SPA mode or `npm run dev:ssr` for Vite SSR). The SSR example hydrates **one store from two environments**: a server-only subscriber loads request data (awaited before rendering and serializing Pinia state) and a client-only, deferred subscriber fills browser data after hydration, with a visual timeline; see the [demo reference implementation](demo/README.md). Plugins built on this package are discoverable through the [`pinia-plugin-subscription` GitHub topic](https://github.com/topics/pinia-plugin-subscription).
 
 The demo also registers the resource subscriber and provides an in-memory lists
-API for the local, git-ignored lists experiment. Data is shared by clients until
-the demo server stops; see the [demo README](demo/README.md).
+API for the local, git-ignored lists experiment. Its example selector switches
+between rollback, enhanced-store, hydration and lists demonstrations. Data is
+shared by clients until the demo server stops; see the [demo README](demo/README.md).
 
 ## Tested & maintained
 

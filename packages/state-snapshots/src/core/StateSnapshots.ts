@@ -2,6 +2,7 @@ import {
     getActionStoreKey,
     hasDeniedFirstChar,
     EnhancedStore,
+    PLUGIN_EVENTS,
     STORE_EVENTS
 } from 'pinia-plugin-subscription/helpers'
 import { createStateSnapshot, restoreStateSnapshot } from "../factories/state-snapshot"
@@ -142,30 +143,72 @@ export default class StateSnapshots extends EnhancedStore {
         super.init()
 
         const store = this.store as PiniaPluginContext['store']
-        if (this.options?.rollbackAfterFailure) {
-            if (typeof this.options.rollbackAfterFailure === 'object') {
-                Object.keys(this.options?.rollbackAfterFailure).forEach(key => {
-                    this._rollbackSnapshotsParams.set(key, (this.options.rollbackAfterFailure as Record<string, CreateStateSnapshotKeys>)[key])
+        this.initializeRollback(store)
+        this.initializeReset(store)
+        this.onDispose(() => this.cleanup())
+        this._isInitialized = true
+    }
+
+    private initializeRollback(store: PiniaPluginContext['store']): void {
+        const rollbackAfterFailure = this.options?.rollbackAfterFailure
+        if (rollbackAfterFailure) {
+            if (typeof rollbackAfterFailure === 'object') {
+                Object.keys(rollbackAfterFailure).forEach(key => {
+                    this._rollbackSnapshotsParams.set(key, rollbackAfterFailure[key])
                 })
             }
             this.addRollbackStoreEventsSubscriber(store)
         }
         this.addRollbackAction(store)
+    }
 
-        const hasOnResetCallback = typeof this.options.onReset === 'function'
-        if ((this.options.overrideReset || hasOnResetCallback) && this.rewriteResetStore(store, store.$state)) {
-            this.addOnResetStoreSubscriptionCollector(store)
-            if (hasOnResetCallback) {
-                this.resetCallbacks.add({ callback: this.options.onReset! })
-            }
+    private initializeReset(store: PiniaPluginContext['store']): void {
+        const onReset = this.options.onReset
+        if (!this.options.overrideReset && typeof onReset !== 'function') return
+
+        const previousOnResetStore = store.$onResetStore
+        this.addOnResetStoreSubscriptionCollector(store)
+        const installedOnResetStore = store.$onResetStore
+        if (typeof onReset === 'function') {
+            this.resetCallbacks.add({ callback: onReset })
         }
-        this.onDispose(() => {
-            this._isInitialized = false
-            this._rollbackSnapshotsParams.clear()
-            this._stateSnapshots.clear()
-            this.resetCallbacks.clear()
+        this.registerResetFinalization(store, previousOnResetStore, installedOnResetStore)
+    }
+
+    private registerResetFinalization(
+        store: PiniaPluginContext['store'],
+        previousOnResetStore: PiniaPluginContext['store']['$onResetStore'],
+        installedOnResetStore: PiniaPluginContext['store']['$onResetStore']
+    ): void {
+        let finalized = false
+        this.addEventSubscription(PLUGIN_EVENTS.EXECUTION.END, () => {
+            if (finalized) return
+            finalized = true
+            if (!this.rewriteResetStore(store, store.$state)) {
+                this.handleResetCaptureFailure(store, previousOnResetStore, installedOnResetStore)
+            }
         })
-        this._isInitialized = true
+    }
+
+    private handleResetCaptureFailure(
+        store: PiniaPluginContext['store'],
+        previousOnResetStore: PiniaPluginContext['store']['$onResetStore'],
+        installedOnResetStore: PiniaPluginContext['store']['$onResetStore']
+    ): void {
+        this.resetCallbacks.clear()
+        if (store.$onResetStore !== installedOnResetStore) return
+        if (previousOnResetStore) {
+            store.$onResetStore = previousOnResetStore
+        } else {
+            delete store.$onResetStore
+        }
+    }
+
+    private cleanup(): void {
+        this._isInitialized = false
+        this._rollbackSnapshotsParams.clear()
+        this._stateSnapshots.clear()
+        this.resetCallbacks.clear()
     }
 
     private patchStore(snapshotKey: symbol, store: PiniaStore): void {

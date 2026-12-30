@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `rollbackAfterFailure: true` enables manual rollback without automatic snapshots; the subscriber's `rollbackAfterFailure` flag enables it for all stores.
 
 ### Changed
+- Run the subscriber at order `0`, expose reset subscriptions during initialization, and capture reset state once at the end of synchronous plugin execution.
 - Reset callbacks run before restoration and receive the current store and an isolated, deeply readonly-typed clone of the captured initial state. Async callback failures are logged without delaying the synchronous reset.
 - Publish generic diagnostic events without depending on core trace-group helpers.
 - The subscriber creates a per-store `StateSnapshots` wrapper only when `overrideReset` or `rollbackAfterFailure` is enabled. Manual rollback is no longer installed for stores without either option; reset callbacks are installed only with reset wrapping.

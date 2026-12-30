@@ -11,7 +11,7 @@ class ResourceSubscriber extends StoreSubscriber<ResourceStore> {
 
   constructor(private readonly resourceOptions: ResourceSubscriberOptions) {
     super(ResourceStore)
-    this.execution = { order: -1, ...resourceOptions.execution }
+    this.execution = { ...resourceOptions.execution }
     this.hydrationScheduler = resourceOptions.hydrationScheduler
   }
 

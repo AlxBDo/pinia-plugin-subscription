@@ -1,13 +1,14 @@
 import { createPinia, defineStore } from 'pinia'
+import type { StoreGeneric } from 'pinia'
 import { createPlugin } from 'pinia-plugin-subscription'
 import { StateSnapshotsSubscriber } from 'pinia-plugin-state-snapshots'
-import { createApp, createSSRApp, h, nextTick, onServerPrefetch, ref } from 'vue'
+import { createApp, createSSRApp, effectScope, h, nextTick, onServerPrefetch, ref } from 'vue'
 import { renderToString } from '@vue/server-renderer'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createResourceSubscriber, RESOURCE_EVENTS } from '../index'
 import { createEventsRegistry } from 'pinia-plugin-subscription/helpers'
 import type { StoreEvent } from 'pinia-plugin-subscription/types'
-import type { ResourceStoreOptions, ResourceSubscriberOptions } from '../types'
+import type { ResourceEvent, ResourceStoreOptions, ResourceSubscriberOptions } from '../types'
 
 function install(resource?: ResourceStoreOptions, options: ResourceSubscriberOptions = {}) {
   const pinia = createPinia()
@@ -76,6 +77,8 @@ describe('resource subscriber', () => {
     }
     Object.values(RESOURCE_EVENTS).forEach(name => listener.addSubscription(name, record))
     const store = useStore(pinia)
+    const resourceEvents: ResourceEvent[] = []
+    store.$resource!.onEvent(event => { resourceEvents.push(event) })
 
     store.save('secret')
     store.save('second')
@@ -97,7 +100,88 @@ describe('resource subscriber', () => {
       { name: RESOURCE_EVENTS.CANCELLED, payload: payload(4) },
     ])
     expect(events.map(event => (event as { payload: object }).payload)).toStrictEqual([1, 2, 3, 4].map(payload))
+    expect(resourceEvents.map(event => event.name)).toEqual([
+      RESOURCE_EVENTS.CANCELLED, RESOURCE_EVENTS.SUCCESS, RESOURCE_EVENTS.ERROR,
+    ])
+    expect(resourceEvents[2]!.error).toBe(failure)
     listener.unsubscribe()
+  })
+
+  it('isolates resource event listeners for store instances with the same id', async () => {
+    const eventsRegistry = createEventsRegistry()
+    const plugin = createPlugin([createResourceSubscriber()], { eventsRegistry })
+    const firstPinia = createPinia()
+    const secondPinia = createPinia()
+    firstPinia.use(plugin)
+    secondPinia.use(plugin)
+    createApp({}).use(firstPinia)
+    createApp({}).use(secondPinia)
+    const useStore = defineStore('same-resource-id', {
+      state: () => ({ value: 0 }),
+      storeOptions: { resource: { repository: { findAll: () => [] }, collection: {} } },
+    })
+    const first = useStore(firstPinia)
+    const second = useStore(secondPinia)
+    const firstListener = vi.fn()
+    const secondListener = vi.fn()
+    const unsubscribe = first.$resource!.onEvent(firstListener)
+    second.$resource!.onEvent(secondListener)
+
+    await first.$resource!.refresh()
+    await vi.waitFor(() => expect(firstListener).toHaveBeenCalledOnce())
+    expect(secondListener).not.toHaveBeenCalled()
+    await second.$resource!.refresh()
+    await vi.waitFor(() => expect(secondListener).toHaveBeenCalledOnce())
+    expect(firstListener).toHaveBeenCalledOnce()
+
+    first.$reset()
+    await first.$resource!.refresh()
+    await vi.waitFor(() => expect(firstListener).toHaveBeenCalledTimes(2))
+    unsubscribe()
+    unsubscribe()
+    await first.$resource!.refresh()
+    expect(firstListener).toHaveBeenCalledTimes(2)
+    first.$dispose()
+    await second.$resource!.refresh()
+    await vi.waitFor(() => expect(secondListener).toHaveBeenCalledTimes(2))
+    second.$dispose()
+  })
+
+  it('removes scoped listeners on scope disposal and rejects subscriptions after store disposal', async () => {
+    const { store } = install({ repository: { findAll: () => [] }, collection: {} })
+    const resource = store.$resource!
+    const listener = vi.fn()
+    const scope = effectScope()
+    const unsubscribe = scope.run(() => resource.onEvent(listener))!
+
+    await resource.refresh()
+    await vi.waitFor(() => expect(listener).toHaveBeenCalledOnce())
+    scope.stop()
+    unsubscribe()
+    await resource.refresh()
+    expect(listener).toHaveBeenCalledOnce()
+
+    resource.onEvent(listener)
+    store.$dispose()
+    expect(() => resource.onEvent(listener)).toThrow('Resource store has been disposed')
+  })
+
+  it('reports listener failures without affecting requests or other listeners', async () => {
+    const { store } = install({ repository: { findAll: () => [] }, collection: {} })
+    const resource = store.$resource!
+    const syncError = new Error('sync listener failed')
+    const asyncError = new Error('async listener failed')
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const listener = vi.fn()
+    resource.onEvent(() => { throw syncError })
+    resource.onEvent(async () => { throw asyncError })
+    resource.onEvent(listener)
+
+    await expect(resource.refresh()).resolves.toEqual([])
+    await vi.waitFor(() => expect(listener).toHaveBeenCalledOnce())
+    await vi.waitFor(() => expect(log).toHaveBeenCalledWith('[EventSubscription] Error consuming event:', asyncError))
+    expect(log).toHaveBeenCalledWith('[EventSubscription] Error consuming event:', syncError)
+    store.$dispose()
   })
 
   it('only enables configured stores and supports per-store repositories', async () => {
@@ -562,21 +646,28 @@ describe('resource subscriber', () => {
     store.$dispose()
   })
 
-  it('captures collection state in snapshots when resource runs first', () => {
+  it('exposes reset subscriptions to resource and captures its collection state', () => {
     const pinia = createPinia()
-    pinia.use(createPlugin([StateSnapshotsSubscriber, createResourceSubscriber({ environment: 'client' })]))
+    const onReset = vi.fn()
+    const repository = vi.fn((store: StoreGeneric) => {
+      expect(store.$onResetStore).toBeTypeOf('function')
+      store.$onResetStore(onReset)
+      return { findAll: () => [] }
+    })
+    pinia.use(createPlugin([createResourceSubscriber({ environment: 'client' }), StateSnapshotsSubscriber]))
     createApp({}).use(pinia)
     const useStore = defineStore('snapshot-resource', {
       state: () => ({ value: 0 }),
       storeOptions: {
         overrideReset: true,
-        resource: { repository: { findAll: () => [] }, collection: {} },
+        resource: { repository, collection: {} },
       },
     })
     const store = useStore(pinia)
     store.$state.page = 4
     store.$reset()
     expect(store.$state.page).toBe(1)
+    expect(onReset).toHaveBeenCalledOnce()
     store.$dispose()
   })
 })

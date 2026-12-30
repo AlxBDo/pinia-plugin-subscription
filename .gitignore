@@ -27,7 +27,6 @@ dist-demo
 
 # demo
 **/experiment
-demo/repositories
 
 # packages
 packages/devtools/src/tests/contextExtendedStore.test.ts

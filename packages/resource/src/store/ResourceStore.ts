@@ -1,13 +1,17 @@
-import { EnhancedStore } from 'pinia-plugin-subscription/helpers'
-import { effectScope, watch } from 'vue'
+import { EnhancedStore, getStoreInstanceId } from 'pinia-plugin-subscription/helpers'
+import { effectScope, getCurrentScope, onScopeDispose, watch } from 'vue'
 import type { EffectScope } from 'vue'
+import type { StoreEvent } from 'pinia-plugin-subscription/types'
 import type {
   ResourceAction,
   ResourceController,
+  ResourceEvent,
+  ResourceEventCallback,
   ResourceMapping,
 } from '../types'
 import type { ResolvedResourceStoreOptions } from '../types/internal'
 import { ResourceCollection } from '../collection/ResourceCollection'
+import { RESOURCE_EVENTS } from '../events'
 import { ResourceRequestExecutor } from '../execution/ResourceRequestExecutor'
 import { ResourceScheduler } from '../scheduler/ResourceScheduler'
 import { assertResourceKey } from '../validation'
@@ -18,12 +22,21 @@ function assertDelay(value: number | undefined, name: string, allowZero = true):
   }
 }
 
+function isResourceEvent(event: StoreEvent): event is StoreEvent & ResourceEvent {
+  const payload = event.payload
+  return (event.name === RESOURCE_EVENTS.SUCCESS || event.name === RESOURCE_EVENTS.ERROR || event.name === RESOURCE_EVENTS.CANCELLED)
+    && !!payload && typeof payload === 'object' && !Array.isArray(payload)
+    && typeof payload.mapping === 'string' && typeof payload.operationId === 'number'
+    && (payload.action === undefined || typeof payload.action === 'string')
+}
+
 export class ResourceStore extends EnhancedStore {
   protected override _name = 'ResourceStore'
   protected static override _requiredKeys = ['resource']
   private readonly scope: EffectScope = effectScope(true)
   private readonly mappings = new Map<string, ResourceMapping>()
   private readonly periodicTargets = new Set<string>()
+  private readonly eventSubscriptions = new Set<() => void>()
   private collection?: ResourceCollection
   private repository!: object
   private scheduler!: ResourceScheduler
@@ -75,6 +88,7 @@ export class ResourceStore extends EnhancedStore {
       const controller: ResourceController = {
         status: executor.statuses,
         refresh: (name = 'load') => this.scheduler.refresh(name),
+        onEvent: callback => this.subscribeToEvents(callback),
       }
       this._store.$resource = controller
       this.controllerInstalled = true
@@ -211,9 +225,40 @@ export class ResourceStore extends EnhancedStore {
     }
   }
 
+  private subscribeToEvents(callback: ResourceEventCallback): () => void {
+    const subscriber = this.createEventSubscriber(callback)
+    return this.trackEventSubscription(() => subscriber.unsubscribe())
+  }
+
+  private createEventSubscriber(callback: ResourceEventCallback) {
+    if (this.disposed) throw new Error('Resource store has been disposed')
+    if (typeof callback !== 'function') throw new TypeError('Resource event callback must be a function')
+    if (!this._eventsRegistry) throw new Error('Resource events registry is not available')
+
+    const subscriber = this._eventsRegistry.createSubscriber('resource-events')
+    const options = { instanceId: getStoreInstanceId(this._store), source: this.name }
+    const consume = (event: StoreEvent) => {
+      if (!isResourceEvent(event)) throw new TypeError(`Invalid resource event '${event.name}'`)
+      return callback(event)
+    }
+    Object.values(RESOURCE_EVENTS).forEach(name => subscriber.addSubscription(name, consume, options))
+    return subscriber
+  }
+
+  private trackEventSubscription(dispose: () => void): () => void {
+    const unsubscribe = () => {
+      dispose()
+      this.eventSubscriptions.delete(unsubscribe)
+    }
+    this.eventSubscriptions.add(unsubscribe)
+    if (getCurrentScope()) onScopeDispose(unsubscribe)
+    return unsubscribe
+  }
+
   private dispose(): void {
     if (this.disposed) return
     this.disposed = true
+    this.eventSubscriptions.forEach(unsubscribe => unsubscribe())
     this.scope.stop()
     this.scheduler?.dispose()
   }

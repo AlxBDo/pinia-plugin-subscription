@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createServer, type ViteDevServer } from 'vite'
-import { createListsApi } from './listsApi'
+import { createListsApi } from '../server/listsApi'
 
 async function listen(server: ViteDevServer): Promise<string> {
     const http = server.httpServer

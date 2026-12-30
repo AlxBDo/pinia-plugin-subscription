@@ -205,20 +205,34 @@ anyone holding the registry can listen, and `event.error` is forwarded as is.
 A request still waiting for its debounce delay has not started and emits
 nothing. A reused `skip-while-running` request emits a single event.
 
-Events are received through the registry passed to the plugin. Create one per
-application (never share it between SSR requests) and provide it to components:
+Subscribe through the resource controller. The callback receives a typed
+`ResourceEvent`, scoped to this specific store instance even when other stores
+have the same id:
 
 ```ts
-const eventsRegistry = createEventsRegistry() // pinia-plugin-subscription/helpers
-pinia.use(createPlugin([createResourceSubscriber()], { eventsRegistry }))
-app.provide(eventsRegistryKey, eventsRegistry)
+import { RESOURCE_EVENTS } from 'pinia-plugin-resource'
 
-// In a component
-const listener = inject(eventsRegistryKey)!.createSubscriber('my-view')
-listener.addSubscription(RESOURCE_EVENTS.ERROR, showError, { scope: store.$id })
-onUnmounted(() => listener.unsubscribe())
+// In a component's setup
+const unsubscribe = store.$resource?.onEvent(event => {
+  if (event.name === RESOURCE_EVENTS.ERROR) {
+    console.error(event.payload.mapping, event.error)
+  }
+})
+
+// Call unsubscribe?.() to stop listening before the component is unmounted.
 ```
 
+The returned unsubscribe function is idempotent. Subscriptions created in an
+active Vue effect scope are automatically removed when that scope ends; outside
+one, call the returned function explicitly. All remaining subscriptions are
+removed on store disposal, before disposal cancels pending requests, so those
+listeners do not receive the resulting cancellation events. Resetting the
+store does not remove subscriptions. Synchronous callback errors and rejected
+promises are logged; listeners are not awaited.
+
+The shared event registry remains available for lower-level observers. When
+using it directly, filter with `instanceId: getStoreInstanceId(store)` rather
+than just the store id. Use a separate registry per application or SSR request.
 Events are not retained: subscribe before triggering the operation. Work that
 keeps a store consistent, such as reloading after a write, belongs in the
 mapping or the store rather than in a component that may be unmounted:
@@ -238,8 +252,8 @@ prefetch hook. Set `environment: 'server' | 'client'` on
 The subscriber's `execution` and `hydrationScheduler` options follow
 `pinia-plugin-subscription`'s lifecycle policies.
 
-The resource subscriber defaults to order `-1`, before the current snapshots
-subscriber. This allows its synchronously added state to be captured by
-`pinia-plugin-state-snapshots`. Overrides, deferred subscribers and later
-asynchronous state additions can change which values the reset captures.
-The resource plugin does not itself implement `$reset`.
+The resource subscriber uses the subscription package's default order `9`.
+The snapshots subscriber normally runs earlier at order `0` and captures
+resource's synchronously added state at the end of plugin execution. Overrides,
+deferred subscribers and later asynchronous state additions can change which
+values the reset captures. The resource plugin does not itself implement `$reset`.

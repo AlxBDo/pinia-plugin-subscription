@@ -1,5 +1,6 @@
 import type { PiniaPluginContext, StoreGeneric } from 'pinia'
-import type { PluginExecutionOptions, PluginHydrationScheduler } from 'pinia-plugin-subscription/types'
+import type { PluginExecutionOptions, PluginHydrationScheduler, StoreEvent } from 'pinia-plugin-subscription/types'
+import type { RESOURCE_EVENTS } from '../events'
 
 export type ResourceConcurrency = 'latest' | 'parallel' | 'skip-while-running'
 
@@ -90,6 +91,13 @@ export interface ResourceEventPayload {
   action?: string
 }
 
+export interface ResourceEvent extends Omit<StoreEvent, 'name' | 'payload'> {
+  name: typeof RESOURCE_EVENTS[keyof typeof RESOURCE_EVENTS]
+  payload: ResourceEventPayload
+}
+
+export type ResourceEventCallback = (event: ResourceEvent) => void | Promise<void>
+
 export interface ResourceStatus {
   pending: number
   error: unknown
@@ -98,6 +106,7 @@ export interface ResourceStatus {
 export interface ResourceController {
   status: Record<string, ResourceStatus>
   refresh(mapping?: string): Promise<unknown>
+  onEvent(callback: ResourceEventCallback): () => void
 }
 
 export type ResourceRepositoryFactory = (store: PiniaPluginContext['store']) => object
