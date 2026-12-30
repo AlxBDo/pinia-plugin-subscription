@@ -102,8 +102,7 @@ onUnmounted(() => {
             <p v-if="operationError" role="alert">{{ operationError }}</p>
             <div class="lists__actions">
                 <button :disabled="saving" @click="reloadLists">Reload from server</button>
-                <button :disabled="saving || !ready" @click="resetStore">Reset store and delete all server
-                    lists</button>
+                <button :disabled="saving || !ready" @click="resetStore">Reset store</button>
             </div>
             <p class="lists__hint">Reset deletes the lists shared by all clients of this demo server.</p>
         </article>

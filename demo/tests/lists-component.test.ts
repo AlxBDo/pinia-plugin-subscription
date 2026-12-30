@@ -34,7 +34,7 @@ describe('lists reset in the demo component', () => {
 
     function resetButton(element: HTMLElement) {
         const button = [...element.querySelectorAll('button')]
-            .find(item => item.textContent?.includes('Reset store and delete'))
+            .find(item => item.textContent?.includes('Reset store'))
         if (!button) throw new Error('Reset button not found')
         return button
     }
