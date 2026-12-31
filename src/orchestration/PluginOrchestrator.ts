@@ -233,10 +233,10 @@ export default class PluginOrchestrator extends EventPublisherBase {
             }
             this.registerStoreCleanup(store)
         } catch (error) {
-            this.reportError(store, 'debug:pluginorchestrator:plugin:invoke', error)
+            this.reportError(store, 'debug:PluginOrchestrator:plugin:invoke', error)
             this.emit(store, PLUGIN.EXECUTION.ERROR, () => ({ error }))
         }
-        this.emit(store, 'debug:pluginorchestrator:context', contextPayload)
+        this.emit(store, 'debug:PluginOrchestrator:context', contextPayload)
         this.emit(store, PLUGIN.EXECUTION.END, () => ({ operation }))
     }
 
@@ -267,7 +267,7 @@ export default class PluginOrchestrator extends EventPublisherBase {
                 this._deliverer.clearStore(store)
                 this.emit(store, STORE.DISPOSE)
             },
-            onError: error => this.reportError(store, "debug:pluginorchestrator:store:dispose:error", error)
+            onError: error => this.reportError(store, "debug:PluginOrchestrator:store:dispose:error", error)
         })
     }
 }
