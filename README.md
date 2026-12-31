@@ -160,4 +160,4 @@ published to npm via GitHub Actions on the same release. GitHub releases
 marked as pre-releases use the `beta` dist-tag; stable releases use the
 default `latest` tag. The workflow runs `scripts/publish-unpublished.mjs`,
 which skips package versions already on npm, so it can be re-run after a
-partial failure. It publishes through npm trusted publishing (GitHub OIDC, with provenance), so no `NPM_TOKEN` secret is needed: each package must declare this repository and the `npm-publish.yml` workflow as its trusted publisher on npmjs.com.
+partial failure. It publishes through npm trusted publishing (GitHub OIDC, with provenance), so no `NPM_TOKEN` secret is needed: each package must declare this repository and the `npm-publish.yml` workflow (environment `publish`) as its trusted publisher on npmjs.com.
