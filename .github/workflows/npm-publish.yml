@@ -28,14 +28,10 @@ jobs:
       - name: Build package
         run: npm run build
 
-      - name: Publish beta to npm with provenance
+      - name: Publish beta to npm via trusted publishing (OIDC)
         if: github.event.release.prerelease == true
         run: node scripts/publish-unpublished.mjs --tag beta
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
-      - name: Publish stable release to npm with provenance
+      - name: Publish stable release to npm via trusted publishing (OIDC)
         if: github.event.release.prerelease != true
         run: node scripts/publish-unpublished.mjs
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
