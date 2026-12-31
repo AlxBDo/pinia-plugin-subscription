@@ -132,6 +132,7 @@ export default abstract class StoreSubscriber<Instance extends EnhancedStore> ex
             this._storeInstances.delete(store)
             return false
         }
+        this.emit(store, `debug:${instance.name}:instance:created`)
 
         this._storeInstances.set(store, instance)
         this._subscriptions = instance.getSubscriptions()

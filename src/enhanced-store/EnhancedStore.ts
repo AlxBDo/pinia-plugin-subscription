@@ -89,7 +89,6 @@ export default class EnhancedStore extends StoreEventSubscriberBase {
         this._options = options.storeOptions as StoreOptions
         this._store = store
         this.initializeEventsRegistry(options)
-        this.emit(this._store, 'debug:store:instance:created')
 
         if (this._options?.enhancedStore) {
             const ctx = getDefineAStoreSetupContext(this.store)
